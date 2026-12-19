@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 class RegisterActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,12 +20,13 @@ class RegisterActivity : AppCompatActivity() {
             insets
         }
 
-        // Вроде для перехода к окну регистрации
-        val regAccountButton = findViewById<Button>(R.id.regButtonBack)
-
-        regAccountButton.setOnClickListener {
-            val intent = Intent(this, RegisterActivity::class.java)
+        // Переход к основной части
+        val loginAccountButton = findViewById<Button>(R.id.regButtonBack)
+        loginAccountButton.setOnClickListener {
+            val intent = Intent(this, WallActivity::class.java)
             startActivity(intent)
         }
+
+
     }
 }

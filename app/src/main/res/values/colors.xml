@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="background">#040405</color>
     <color name="block">#2C2C31</color>
+    <color name="navigation_active">#9B5CFF</color>
+    <color name="navigation_inactive">#777777</color>
 </resources>

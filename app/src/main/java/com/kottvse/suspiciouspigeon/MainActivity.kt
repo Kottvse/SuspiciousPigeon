@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +24,13 @@ class MainActivity : AppCompatActivity() {
         val createAccountButton = findViewById<Button>(R.id.registerButton)
         createAccountButton.setOnClickListener {
             val intent = Intent(this, RegisterActivity::class.java)
+            startActivity(intent)
+        }
+
+        // Переход к основной части
+        val loginAccountButton = findViewById<Button>(R.id.loginButton)
+        loginAccountButton.setOnClickListener {
+            val intent = Intent(this, WallActivity::class.java)
             startActivity(intent)
         }
     }
