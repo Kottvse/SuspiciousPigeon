@@ -25,6 +25,16 @@
             android:name=".RegisterActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Экран личных диалогов и бесед без основной нижней навигации. -->
+        <!-- Отдельный экран публикаций канала без нижней навигации. -->
+        <activity
+            android:name=".chats.ChannelActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".chats.ChatConversationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".chats.ChatsActivity"
             android:exported="false"
