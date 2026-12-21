@@ -9,29 +9,28 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
+// Хост существующего экрана авторизации и перехода к созданию аккаунта.
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+
+        // Учитываем системные панели, чтобы форма оставалась видимой на разных устройствах.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        // Вроде для перехода к окну регистрации
-        val createAccountButton = findViewById<Button>(R.id.registerButton)
-        createAccountButton.setOnClickListener {
-            val intent = Intent(this, RegisterActivity::class.java)
-            startActivity(intent)
+        // Открываем уже существующую форму регистрации.
+        findViewById<Button>(R.id.registerButton).setOnClickListener {
+            startActivity(Intent(this, RegisterActivity::class.java))
         }
 
-        // Переход к основной части
-        val loginAccountButton = findViewById<Button>(R.id.loginButton)
-        loginAccountButton.setOnClickListener {
-            val intent = Intent(this, WallActivity::class.java)
-            startActivity(intent)
+        // Текущий прототип авторизации ведёт в существующую основную часть приложения.
+        findViewById<Button>(R.id.loginButton).setOnClickListener {
+            startActivity(Intent(this, WallActivity::class.java))
         }
     }
 }

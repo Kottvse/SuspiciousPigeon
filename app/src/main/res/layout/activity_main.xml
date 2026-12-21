@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Экран авторизации: карточка остаётся в центре и ограничена шириной на больших экранах. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,30 +10,32 @@
     android:background="@color/background"
     tools:context=".MainActivity">
 
+    <!-- Существующая карточка авторизации с адаптивной шириной. -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/loginMainBG"
-        android:layout_width="312dp"
-        android:layout_height="414dp"
-        android:layout_marginStart="40dp"
-        android:layout_marginEnd="40dp"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
         app:cardBackgroundColor="@color/block"
         app:cardCornerRadius="20dp"
         app:cardElevation="0dp"
+        app:layout_constraintWidth_max="420dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
-            android:layout_height="385dp">
+            android:layout_height="wrap_content"
+            android:padding="24dp">
 
+            <!-- Название приложения сохраняет главный визуальный акцент экрана. -->
             <TextView
                 android:id="@+id/appNameLogin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="55dp"
                 android:text="Suspicious Pigeon"
                 android:textColor="@color/white"
                 android:textSize="24sp"
@@ -41,29 +44,27 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
 
+            <!-- Поле принимает логин или адрес электронной почты. -->
             <EditText
                 android:id="@+id/loginInputLogin"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="30dp"
-                android:layout_marginTop="25dp"
-                android:layout_marginEnd="30dp"
+                android:layout_marginTop="28dp"
                 android:hint="Логин / Почта"
-                android:inputType="textEmailAddress"
+                android:inputType="text"
                 android:singleLine="true"
                 android:textColor="@color/white"
                 android:textColorHint="#888888"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/appNameLogin" />
+                app:layout_constraintTop_toBottomOf="@id/appNameLogin" />
 
+            <!-- Поле скрывает вводимый пароль. -->
             <EditText
                 android:id="@+id/passwordInpupLogin"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="30dp"
-                android:layout_marginTop="25dp"
-                android:layout_marginEnd="30dp"
+                android:layout_marginTop="16dp"
                 android:hint="Пароль"
                 android:inputType="textPassword"
                 android:singleLine="true"
@@ -73,31 +74,32 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/loginInputLogin" />
 
+            <!-- Существующая кнопка входа. -->
             <Button
                 android:id="@+id/loginButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="30dp"
-                android:layout_marginEnd="30dp"
+                android:layout_marginTop="24dp"
                 android:text="Войти"
-                app:layout_constraintBottom_toTopOf="@id/registerButton"
+                android:textAllCaps="false"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/passwordInpupLogin" />
+                app:layout_constraintTop_toBottomOf="@id/passwordInpupLogin" />
 
+            <!-- Существующая кнопка перехода к регистрации. -->
             <Button
                 android:id="@+id/registerButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="30dp"
-                android:layout_marginEnd="30dp"
+                android:layout_marginTop="8dp"
                 android:text="Создать аккаунт"
-                app:layout_constraintBottom_toBottomOf="parent"
+                android:textAllCaps="false"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent" />
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/loginButton"
+                app:layout_constraintBottom_toBottomOf="parent" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
-
     </com.google.android.material.card.MaterialCardView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

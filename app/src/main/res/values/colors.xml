@@ -4,6 +4,7 @@
     <color name="white">#FFFFFFFF</color>
     <color name="background">#040405</color>
     <color name="block">#2C2C31</color>
+    <color name="text_input">#5A5A61</color>
     <color name="navigation_active">#9B5CFF</color>
     <color name="navigation_inactive">#777777</color>
 </resources>
