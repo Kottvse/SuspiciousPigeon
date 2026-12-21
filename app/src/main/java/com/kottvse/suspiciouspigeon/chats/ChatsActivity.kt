@@ -13,6 +13,9 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.profille.ProfileActivity
@@ -47,7 +50,14 @@ class ChatsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_chats)
+        // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         chatsList = findViewById(R.id.chatsList)
         searchInput = findViewById(R.id.chatSearch)
@@ -190,7 +200,7 @@ class ChatsActivity : AppCompatActivity() {
         val filtered = chats.filter {
             it.title.contains(query, ignoreCase = true) ||
                 it.lastMessage.contains(query, ignoreCase = true)
-        }
+        }.sortedByDescending { it.pinned }
         filtered.forEachIndexed { index, chat ->
             chatsList.addView(createChatRow(chat))
             if (index != filtered.lastIndex) addChatDivider()
@@ -205,6 +215,44 @@ class ChatsActivity : AppCompatActivity() {
         }
     }
 
+    // Контекстное меню строки чата: закрепление, избранное, уведомления и состояние прочтения.
+    private fun showChatContextMenu(anchor: View, chat: ChatPreview) {
+        PopupMenu(this, anchor).apply {
+            menu.add(if (chat.pinned) "Открепить" else "Закрепить").setOnMenuItemClickListener {
+                chat.pinned = !chat.pinned
+                renderChats()
+                true
+            }
+            menu.add(if (chat.favorite) "Убрать из избранного" else "В избранное").setOnMenuItemClickListener {
+                chat.favorite = !chat.favorite
+                renderChats()
+                true
+            }
+            menu.add(if (chat.muted) "Включить уведомления" else "Выключить уведомления").setOnMenuItemClickListener {
+                chat.muted = !chat.muted
+                toast(if (chat.muted) "Чат без звука" else "Уведомления включены")
+                true
+            }
+            menu.add(if (chat.unread == 0) "Отметить непрочитанным" else "Отметить прочитанным").setOnMenuItemClickListener {
+                chat.unread = if (chat.unread == 0) 1 else 0
+                renderChats()
+                true
+            }
+            menu.add("Удалить чат").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatsActivity)
+                    .setMessage("Удалить «${chat.title}» из списка?")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Удалить") { _, _ ->
+                        chats.remove(chat)
+                        renderChats()
+                    }
+                    .show()
+                true
+            }
+            show()
+        }
+    }
+
     // Одна строка содержит аватар, имя и время, последнее сообщение и счётчик непрочитанного.
     private fun createChatRow(chat: ChatPreview): View {
         val row = LinearLayout(this).apply {
@@ -214,9 +262,9 @@ class ChatsActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener { openChat(chat) }
+            // Долгое нажатие открывает меню управления выбранным диалогом.
             setOnLongClickListener {
-                chat.favorite = !chat.favorite
-                toast(if (chat.favorite) "Добавлено в избранное" else "Убрано из избранного")
+                showChatContextMenu(it, chat)
                 true
             }
         }
@@ -313,7 +361,9 @@ class ChatsActivity : AppCompatActivity() {
         val lastMessage: String,
         val time: String,
         val avatar: String,
-        val unread: Int,
-        var favorite: Boolean = false
+        var unread: Int,
+        var favorite: Boolean = false,
+        var pinned: Boolean = false,
+        var muted: Boolean = false
     )
 }

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Настройки сгруппированы по аккаунту, уведомлениям, приватности и интерфейсу. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,6 +10,184 @@
     android:background="@color/background"
     tools:context=".settings.SettingsActivity">
 
+    <!-- Все разделы настроек прокручиваются над нижней навигацией. -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="18dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:text="Настройки"
+                android:textColor="@color/white"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <!-- Быстрый переход к настройкам собственного профиля. -->
+            <LinearLayout
+                android:id="@+id/settingsAccount"
+                android:layout_width="match_parent"
+                android:layout_height="88dp"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:gravity="center"
+                    android:text="АВ"
+                    android:textColor="@color/white"
+                    android:textStyle="bold"
+                    android:background="@drawable/navigation_item_selector" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Александр Воронов"
+                        android:textColor="@color/white"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="\@voronov"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Уведомления" />
+
+            <LinearLayout
+                android:id="@+id/settingNotifications"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="Уведомления" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchNotifications"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settingMessagePreview"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="Показывать текст сообщения" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchMessagePreview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Приватность и безопасность" />
+
+            <TextView
+                android:id="@+id/settingPrivacy"
+                style="@style/SettingsActionRow"
+                android:text="🔒  Приватность" />
+
+            <TextView
+                android:id="@+id/settingSecurity"
+                style="@style/SettingsActionRow"
+                android:text="🛡  Безопасность аккаунта" />
+
+            <TextView
+                android:id="@+id/settingBlocked"
+                style="@style/SettingsActionRow"
+                android:text="🚫  Заблокированные пользователи" />
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Оформление и данные" />
+
+            <LinearLayout
+                android:id="@+id/settingDarkTheme"
+                style="@style/SettingsRow">
+
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="Тёмная тема" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchDarkTheme"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/settingStorage"
+                style="@style/SettingsActionRow"
+                android:text="🗂  Данные и память" />
+
+            <TextView
+                android:id="@+id/settingLanguage"
+                style="@style/SettingsActionRow"
+                android:text="🌐  Язык приложения" />
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="Помощь" />
+
+            <TextView
+                android:id="@+id/settingHelp"
+                style="@style/SettingsActionRow"
+                android:text="❔  Задать вопрос" />
+
+            <TextView
+                android:id="@+id/settingAbout"
+                style="@style/SettingsActionRow"
+                android:text="ℹ  О приложении" />
+
+            <Button
+                android:id="@+id/settingsLogout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="14dp"
+                android:text="Выйти из аккаунта"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Общая нижняя навигация основных экранов. -->
     <include
         android:id="@+id/bottomNavigation"
         layout="@layout/bottom_navigation"
@@ -17,17 +196,5 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
-    <Button
-        android:id="@+id/button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="160dp"
-        android:layout_marginTop="424dp"
-        android:layout_marginEnd="161dp"
-        android:text="Настройки"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

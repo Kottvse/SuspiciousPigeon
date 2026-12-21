@@ -13,6 +13,9 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.card.MaterialCardView
@@ -46,7 +49,14 @@ class WallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_wall)
+        // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         setupBottomNavigation()
         feed = findViewById(R.id.wallFeedContainer)
@@ -151,6 +161,9 @@ class WallActivity : AppCompatActivity() {
         }
         authorColumn.addView(author)
         authorColumn.addView(metadata)
+        // Нажатие на автора открывает канал либо публичный профиль пользователя.
+        authorColumn.setOnClickListener { openPostAuthor(post) }
+        avatar.setOnClickListener { openPostAuthor(post) }
         header.addView(authorColumn)
 
         // Цветная метка дополнена словом, чтобы тип не зависел только от цвета.
@@ -202,13 +215,19 @@ class WallActivity : AppCompatActivity() {
             content.addView(more)
         }
 
+        // Долгое нажатие по посту открывает то же меню, что и кнопка с тремя точками.
+        card.setOnLongClickListener {
+            showPostMenu(card, post)
+            true
+        }
+
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(8), 0, 0)
         }
         val like = TextView(this).apply {
-            text = "♡ ${post.likes}"
+            text = if (post.liked) "♥ ${post.likes}" else "♡ ${post.likes}"
             setTextColor(getColor(R.color.white))
             setPadding(0, 0, dp(16), 0)
             setOnClickListener {
@@ -253,6 +272,21 @@ class WallActivity : AppCompatActivity() {
                 Toast.makeText(this@WallActivity, "Ссылка скопирована", Toast.LENGTH_SHORT).show()
                 true
             }
+            if (post.kind == "Канал") {
+                menu.add("Перейти в канал").setOnMenuItemClickListener {
+                    openChannel(post)
+                    true
+                }
+            } else {
+                menu.add("Открыть профиль").setOnMenuItemClickListener {
+                    openUserProfile(post)
+                    true
+                }
+                menu.add("Написать в личные сообщения").setOnMenuItemClickListener {
+                    openDirectMessage(post)
+                    true
+                }
+            }
             menu.add("Скрыть пост").setOnMenuItemClickListener {
                 posts.remove(post)
                 renderFeed()
@@ -280,6 +314,33 @@ class WallActivity : AppCompatActivity() {
             }
             show()
         }
+    }
+
+    private fun openPostAuthor(post: WallPost) {
+        if (post.kind == "Канал") openChannel(post) else openUserProfile(post)
+    }
+
+    private fun openChannel(post: WallPost) {
+        startActivity(Intent(this, com.kottvse.suspiciouspigeon.chats.ChannelActivity::class.java).apply {
+            putExtra(com.kottvse.suspiciouspigeon.chats.ChannelActivity.EXTRA_TITLE, post.author)
+            putExtra(com.kottvse.suspiciouspigeon.chats.ChannelActivity.EXTRA_AVATAR, post.avatar)
+        })
+    }
+
+    private fun openUserProfile(post: WallPost) {
+        startActivity(Intent(this, ProfileActivity::class.java).apply {
+            putExtra(ProfileActivity.EXTRA_PROFILE_NAME, post.author)
+            putExtra(ProfileActivity.EXTRA_PROFILE_TAG, post.tag)
+            putExtra(ProfileActivity.EXTRA_PROFILE_AVATAR, post.avatar)
+        })
+    }
+
+    private fun openDirectMessage(post: WallPost) {
+        startActivity(Intent(this, com.kottvse.suspiciouspigeon.chats.ChatConversationActivity::class.java).apply {
+            putExtra(com.kottvse.suspiciouspigeon.chats.ChatConversationActivity.EXTRA_TITLE, post.author)
+            putExtra(com.kottvse.suspiciouspigeon.chats.ChatConversationActivity.EXTRA_TYPE, "Личные")
+            putExtra(com.kottvse.suspiciouspigeon.chats.ChatConversationActivity.EXTRA_AVATAR, post.avatar)
+        })
     }
 
     private fun editPost(post: WallPost) {

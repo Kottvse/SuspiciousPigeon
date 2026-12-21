@@ -13,6 +13,9 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.card.MaterialCardView
@@ -36,7 +39,14 @@ class ChannelActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_channel)
+        // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.channelRoot)) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         channelTitle = intent.getStringExtra(EXTRA_TITLE) ?: channelTitle
         channelAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: channelAvatar
@@ -87,6 +97,11 @@ class ChannelActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(10) }
+        }
+        // Долгое нажатие по публикации открывает меню как в списке каналов Telegram.
+        card.setOnLongClickListener {
+            showPostMenu(card, post)
+            true
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

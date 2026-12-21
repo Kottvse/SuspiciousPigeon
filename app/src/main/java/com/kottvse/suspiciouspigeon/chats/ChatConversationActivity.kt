@@ -13,6 +13,9 @@ import androidx.core.widget.NestedScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.kottvse.suspiciouspigeon.R
@@ -40,11 +43,30 @@ class ChatConversationActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContentView(R.layout.activity_chat_conversation)
+        // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.chatConversationRoot)) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
         chatTitle = intent.getStringExtra(EXTRA_TITLE) ?: chatTitle
         chatType = intent.getStringExtra(EXTRA_TYPE) ?: chatType
         chatAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: chatAvatar
+        if (chatType == "Беседа") {
+            messages.clear()
+            messages.addAll(
+                listOf(
+                    DemoMessage("Мария Лебедева", "Кто-нибудь уже выбрал место для встречи?", false, "10:31", "МЛ"),
+                    DemoMessage("Илья Петров", "Можно собраться в кофейне рядом с парком.", false, "10:33", "ИП"),
+                    DemoMessage("Екатерина Смирнова", "Я за! Там есть большой стол.", false, "10:35", "ЕС"),
+                    DemoMessage("Вы", "Отлично, тогда давайте в 18:30.", true, "10:37", "Я"),
+                    DemoMessage("Сергей Волков", "Подтверждаю, буду.", false, "10:39", "СВ")
+                )
+            )
+        }
 
         findViewById<TextView>(R.id.conversationTitle).text = chatTitle
         findViewById<TextView>(R.id.conversationSubtitle).text =
@@ -77,6 +99,14 @@ class ChatConversationActivity : AppCompatActivity() {
     private fun renderMessages() {
         messageList.removeAllViews()
         messages.forEach { message ->
+            val messageRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = if (message.isOutgoing) Gravity.END or Gravity.CENTER_VERTICAL else Gravity.START or Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
             val bubble = MaterialCardView(this).apply {
                 radius = dp(16).toFloat()
                 cardElevation = 0f
@@ -85,10 +115,8 @@ class ChatConversationActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    gravity = if (message.isOutgoing) Gravity.END else Gravity.START
-                    bottomMargin = dp(8)
-                    marginStart = dp(36)
-                    marginEnd = dp(36)
+                    marginStart = dp(6)
+                    marginEnd = dp(6)
                 }
             }
             val content = LinearLayout(this).apply {
@@ -113,15 +141,46 @@ class ChatConversationActivity : AppCompatActivity() {
                 gravity = Gravity.END
                 setTextColor(getColor(android.R.color.darker_gray))
             })
+            // Выбранная реакция отображается под сообщением и сохраняется в демо-состоянии.
+            message.reaction?.let { reaction ->
+                content.addView(TextView(this).apply {
+                    text = reaction
+                    textSize = 15f
+                    setTextColor(getColor(R.color.white))
+                    gravity = Gravity.END
+                })
+            }
             bubble.setOnLongClickListener {
                 showMessageActions(bubble, message)
                 true
             }
             bubble.addView(content)
-            messageList.addView(bubble)
+
+            // В беседе у каждого сообщения есть компактный аватар отправителя.
+            if (chatType == "Беседа" && !message.isOutgoing) {
+                messageRow.addView(createSenderAvatar(message.avatar))
+            }
+            messageRow.addView(bubble)
+            if (chatType == "Беседа" && message.isOutgoing) {
+                messageRow.addView(createSenderAvatar(message.avatar))
+            }
+            messageList.addView(messageRow)
         }
         conversationScroll.post { conversationScroll.fullScroll(View.FOCUS_DOWN) }
     }
+
+    private fun createSenderAvatar(initials: String): TextView =
+        TextView(this).apply {
+            text = initials
+            gravity = Gravity.CENTER
+            textSize = 10f
+            setTextColor(getColor(R.color.white))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xFF5968B8.toInt() xor (initials.hashCode() and 0x00303030))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+        }
 
     // Меняем микрофон на отправку, когда пользователь начал писать.
     private fun updateComposerActions() {
@@ -144,14 +203,48 @@ class ChatConversationActivity : AppCompatActivity() {
                 toast("Сообщение скопировано")
                 true
             }
-            menu.add("❤️ Реакция").setOnMenuItemClickListener {
-                messageInput.append(" ❤️")
+            menu.add(if (message.reaction == null) "Поставить реакцию" else "Изменить реакцию").setOnMenuItemClickListener {
+                val reactions = arrayOf("❤️", "👍", "😂", "😮", "😢", "🔥", "Убрать реакцию")
+                AlertDialog.Builder(this@ChatConversationActivity)
+                    .setTitle("Реакция")
+                    .setItems(reactions) { _, index ->
+                        message.reaction = if (index == reactions.lastIndex) null else reactions[index]
+                        renderMessages()
+                    }
+                    .show()
+                true
+            }
+            menu.add("Переслать").setOnMenuItemClickListener {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "${message.sender}: ${message.body}")
+                }
+                startActivity(Intent.createChooser(sendIntent, "Переслать сообщение"))
                 true
             }
             if (message.isOutgoing) {
+                menu.add("Изменить").setOnMenuItemClickListener {
+                    val input = EditText(this@ChatConversationActivity).apply { setText(message.body) }
+                    AlertDialog.Builder(this@ChatConversationActivity)
+                        .setTitle("Изменить сообщение")
+                        .setView(input)
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Сохранить") { _, _ ->
+                            message.body = input.text.toString()
+                            renderMessages()
+                        }
+                        .show()
+                    true
+                }
                 menu.add("Удалить").setOnMenuItemClickListener {
-                    messages.remove(message)
-                    renderMessages()
+                    AlertDialog.Builder(this@ChatConversationActivity)
+                        .setMessage("Удалить сообщение?")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Удалить") { _, _ ->
+                            messages.remove(message)
+                            renderMessages()
+                        }
+                        .show()
                     true
                 }
             }
@@ -293,7 +386,14 @@ class ChatConversationActivity : AppCompatActivity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private data class DemoMessage(val sender: String, val body: String, val isOutgoing: Boolean, val time: String)
+    private data class DemoMessage(
+        val sender: String,
+        var body: String,
+        val isOutgoing: Boolean,
+        val time: String,
+        val avatar: String = sender.take(1),
+        var reaction: String? = null
+    )
 
     companion object {
         const val EXTRA_TITLE = "chat_title"
