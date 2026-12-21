@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Цвет иконки переключается вместе с выбранным пунктом навигации. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="@color/navigation_active" />
+    <item android:color="@color/navigation_inactive" />
+</selector>
