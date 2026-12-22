@@ -21,6 +21,7 @@ import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.profille.ProfileActivity
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
 import com.kottvse.suspiciouspigeon.wall.WallActivity
+import com.kottvse.suspiciouspigeon.ui.StyledActionSheet
 import com.google.android.material.card.MaterialCardView
 import java.util.concurrent.TimeUnit
 
@@ -116,19 +117,32 @@ class ChatsActivity : AppCompatActivity() {
         }
     }
 
-    // Сначала предлагаем создать беседу/канал или начать личный диалог с пользователем.
+    // Плюс открывает фирменное окно выбора типа нового чата.
     private fun showCreateOptions() {
-        AlertDialog.Builder(this)
-            .setTitle("Создать")
-            .setItems(arrayOf("Создать беседу", "Создать канал", "Начать личный чат")) { _, choice ->
-                when (choice) {
-                    0 -> promptForChatName("Новая беседа", "Беседа")
-                    1 -> promptForChatName("Новый канал", "Канал")
-                    else -> showAvailableUsers()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+        StyledActionSheet.show(
+            activity = this,
+            title = "Создать",
+            actions = listOf(
+                StyledActionSheet.Action(
+                    title = "Создать беседу",
+                    subtitle = "Групповой чат с несколькими участниками",
+                    icon = R.drawable.ic_nav_chats,
+                    onClick = { promptForChatName("Новая беседа", "Беседа") }
+                ),
+                StyledActionSheet.Action(
+                    title = "Создать канал",
+                    subtitle = "Публикации от имени канала",
+                    icon = R.drawable.ic_action_add,
+                    onClick = { promptForChatName("Новый канал", "Канал") }
+                ),
+                StyledActionSheet.Action(
+                    title = "Начать личный чат",
+                    subtitle = "Выбрать пользователя приложения",
+                    icon = R.drawable.ic_nav_profile,
+                    onClick = { showAvailableUsers() }
+                )
+            )
+        )
     }
 
     // Избранное открывает доступные отмеченные чаты вместо демонстрационного счётчика.
@@ -209,7 +223,7 @@ class ChatsActivity : AppCompatActivity() {
             chatsList.addView(TextView(this).apply {
                 text = "Ничего не найдено"
                 gravity = Gravity.CENTER
-                setTextColor(getColor(android.R.color.darker_gray))
+                setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, dp(36), 0, dp(36))
             })
         }
@@ -272,13 +286,10 @@ class ChatsActivity : AppCompatActivity() {
             text = chat.avatar
             gravity = Gravity.CENTER
             textSize = 17f
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.avatar_foreground))
             textSize = 16f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(avatarColor(chat.title))
-            }
+            setBackgroundResource(R.drawable.bg_avatar)
             layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
         }
         row.addView(avatar)
@@ -295,7 +306,7 @@ class ChatsActivity : AppCompatActivity() {
         val title = TextView(this).apply {
             text = (if (chat.favorite) "★ " else "") + (if (chat.type == "Канал") "◉ " else if (chat.type == "Беседа") "👥 " else "") + chat.title
             textSize = 16f
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -304,7 +315,7 @@ class ChatsActivity : AppCompatActivity() {
         val time = TextView(this).apply {
             text = chat.time
             textSize = 12f
-            setTextColor(getColor(android.R.color.darker_gray))
+            setTextColor(getColor(R.color.text_secondary))
         }
         titleLine.addView(title)
         titleLine.addView(time)
@@ -313,7 +324,7 @@ class ChatsActivity : AppCompatActivity() {
         val messageLine = TextView(this).apply {
             text = "${if (chat.type == "Канал") "" else chat.lastMessage.substringBefore(":").let { if (chat.lastMessage.contains(":")) "$it: " else "" }}${chat.lastMessage.substringAfter(": ")}"
             textSize = 14f
-            setTextColor(getColor(android.R.color.darker_gray))
+            setTextColor(getColor(R.color.text_secondary))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -325,9 +336,10 @@ class ChatsActivity : AppCompatActivity() {
                 text = chat.unread.toString()
                 gravity = Gravity.CENTER
                 textSize = 12f
-                setTextColor(getColor(R.color.white))
-                setBackgroundResource(R.drawable.navigation_active_bg)
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.avatar_foreground))
+                setBackgroundResource(R.drawable.bg_avatar)
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
             }
             row.addView(unread)
         }
@@ -342,11 +354,6 @@ class ChatsActivity : AppCompatActivity() {
                 marginStart = dp(80)
             }
         })
-    }
-
-    private fun avatarColor(seed: String): Int {
-        val palette = listOf(0xFF5D6BC2.toInt(), 0xFF3B9C85.toInt(), 0xFFB267A6.toInt(), 0xFFC17A4A.toInt(), 0xFF5587B8.toInt())
-        return palette[(seed.hashCode().ushr(1)) % palette.size]
     }
 
     private fun initials(name: String): String =
@@ -367,3 +374,4 @@ class ChatsActivity : AppCompatActivity() {
         var muted: Boolean = false
     )
 }
+

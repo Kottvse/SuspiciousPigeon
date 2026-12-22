@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Цвет подписи соответствует состоянию выбранного пункта нижней навигации. -->
+<!-- ���� ������� ������������� ��������� ���������� ������ ������ ���������. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true" android:color="@color/navigation_active" />
     <item android:color="@color/navigation_inactive" />

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Семантические цвета тёмной темы; размеры и расположение остаются прежними. -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="background">#FF252525</color>
+    <color name="surface_secondary">#FF303030</color>
+    <color name="block">#FF3A3A3A</color>
+    <color name="surface_disabled">#FF323232</color>
+    <color name="outline">#FF5B5B5B</color>
+    <color name="text_primary">#FFF5F5F5</color>
+    <color name="text_secondary">#FFCACACA</color>
+    <color name="text_hint">#FFAAAAAA</color>
+    <color name="text_input">#FF3A3A3A</color>
+    <color name="navigation_active">#FFFF751A</color>
+    <color name="navigation_inactive">#FFAAAAAA</color>
+    <color name="success">#FFB3C875</color>
+    <color name="error">#FFFF8A70</color>
+    <color name="on_accent">#FF202020</color>
+    <color name="avatar_background">#FF653316</color>
+    <color name="avatar_outline">#FFFF9A5C</color>
+    <color name="avatar_foreground">#FFFFE4D2</color>
+</resources>

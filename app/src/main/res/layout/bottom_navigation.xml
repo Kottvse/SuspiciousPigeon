@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Общая нижняя навигация, подключаемая на существующих основных экранах. -->
+<!-- Общая нижняя навигация основных разделов приложения. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="80dp"
+    android:layout_height="72dp"
     android:orientation="horizontal"
     android:baselineAligned="false"
     android:gravity="center"
     android:background="@color/block"
     android:paddingHorizontal="6dp">
 
-    <!-- Каждый пункт остаётся крупной областью нажатия и сообщает выбранное состояние. -->
     <LinearLayout
         android:id="@+id/navWall"
         android:layout_width="0dp"
@@ -23,24 +22,21 @@
         android:background="@drawable/navigation_item_selector"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Стена">
-
+        android:contentDescription="@string/nav_wall">
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_launcher_foreground"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_nav_wall"
             app:tint="@color/navigation_icon_tint_selector"
             android:importantForAccessibility="no" />
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Стена"
+            android:text="@string/nav_wall"
             android:textColor="@color/navigation_text_selector"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Переход к существующему экрану чатов. -->
     <LinearLayout
         android:id="@+id/navChats"
         android:layout_width="0dp"
@@ -52,24 +48,21 @@
         android:background="@drawable/navigation_item_selector"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Чаты">
-
+        android:contentDescription="@string/nav_chats">
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_launcher_foreground"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_nav_chats"
             app:tint="@color/navigation_icon_tint_selector"
             android:importantForAccessibility="no" />
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Чаты"
+            android:text="@string/nav_chats"
             android:textColor="@color/navigation_text_selector"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Переход к существующим настройкам. -->
     <LinearLayout
         android:id="@+id/navSettings"
         android:layout_width="0dp"
@@ -81,24 +74,21 @@
         android:background="@drawable/navigation_item_selector"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Настройки">
-
+        android:contentDescription="@string/nav_settings">
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_launcher_foreground"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_nav_settings"
             app:tint="@color/navigation_icon_tint_selector"
             android:importantForAccessibility="no" />
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Настройки"
+            android:text="@string/nav_settings"
             android:textColor="@color/navigation_text_selector"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Переход к существующему профилю. -->
     <LinearLayout
         android:id="@+id/navProfile"
         android:layout_width="0dp"
@@ -110,21 +100,18 @@
         android:background="@drawable/navigation_item_selector"
         android:clickable="true"
         android:focusable="true"
-        android:contentDescription="Профиль">
-
+        android:contentDescription="@string/nav_profile">
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_launcher_foreground"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_nav_profile"
             app:tint="@color/navigation_icon_tint_selector"
             android:importantForAccessibility="no" />
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Профиль"
+            android:text="@string/nav_profile"
             android:textColor="@color/navigation_text_selector"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
-
 </LinearLayout>

@@ -1,9 +1,14 @@
 package com.kottvse.suspiciouspigeon.profille
 
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -14,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.card.MaterialCardView
 import com.kottvse.suspiciouspigeon.R
+import com.kottvse.suspiciouspigeon.chats.ChatConversationActivity
 import com.kottvse.suspiciouspigeon.chats.ChatsActivity
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
 import com.kottvse.suspiciouspigeon.wall.WallActivity
@@ -22,6 +28,10 @@ import com.kottvse.suspiciouspigeon.wall.WallActivity
 class ProfileActivity : AppCompatActivity() {
     private lateinit var contentList: LinearLayout
     private var showingMedia = false
+    private var ownName = "Александр Воронов"
+    private var ownTag = "@voronov"
+    private var ownAbout = "Люблю городские прогулки, книги и хорошие разговоры."
+    private var isOwnProfile = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,8 +43,14 @@ class ProfileActivity : AppCompatActivity() {
             view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
-        setupBottomNavigation()
+        // Загружаем локальные изменения прототипа до привязки выбранного профиля.
+        getSharedPreferences("profile", MODE_PRIVATE).also { preferences ->
+            ownName = preferences.getString("name", ownName) ?: ownName
+            ownTag = preferences.getString("tag", ownTag) ?: ownTag
+            ownAbout = preferences.getString("about", ownAbout) ?: ownAbout
+        }
         bindProfileTarget()
+        setupBottomNavigation()
         contentList = findViewById(R.id.profileContentList)
         renderProfileContent()
 
@@ -56,14 +72,41 @@ class ProfileActivity : AppCompatActivity() {
 
     // Когда профиль открыт из стены, отображаем выбранного автора и скрываем редактирование.
     private fun bindProfileTarget() {
-        val targetName = intent.getStringExtra(EXTRA_PROFILE_NAME) ?: return
-        findViewById<TextView>(R.id.profileName).text = targetName
+        val targetName = intent.getStringExtra(EXTRA_PROFILE_NAME)
+        val isOwn = targetName == null ||
+            targetName.equals(ownName, ignoreCase = true) ||
+            intent.getStringExtra(EXTRA_PROFILE_TAG) == ownTag
+        isOwnProfile = isOwn
+        val shownName = if (isOwn) ownName else targetName.orEmpty()
+        findViewById<TextView>(R.id.profileName).text = shownName
         findViewById<TextView>(R.id.profileTag).text =
-            "${intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user"} · 🐦"
+            (if (isOwn) ownTag else intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user") + " · 🐦"
         findViewById<TextView>(R.id.profileAvatar).text =
-            intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: targetName.take(1)
-        findViewById<Button>(R.id.profileEditButton).visibility = android.view.View.GONE
-        findViewById<TextView>(R.id.profileAbout).text = "Профиль пользователя"
+            if (isOwn) "АВ" else intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1)
+        findViewById<TextView>(R.id.profileAbout).text =
+            if (isOwn) ownAbout else "Профиль пользователя"
+        findViewById<TextView>(R.id.profileStatus).text =
+            getString(if (isOwn) R.string.profile_online else R.string.profile_recently_seen)
+        findViewById<TextView>(R.id.profileStatus).setTextColor(
+            getColor(if (isOwn) R.color.success else R.color.text_secondary)
+        )
+        findViewById<Button>(R.id.profileEditButton).visibility =
+            if (isOwn) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.profileBackButton).visibility =
+            if (isOwn) View.GONE else View.VISIBLE
+        findViewById<Button>(R.id.profileBackButton).setOnClickListener { finish() }
+        findViewById<LinearLayout>(R.id.profileActionRow).visibility =
+            if (isOwn) View.GONE else View.VISIBLE
+        findViewById<Button>(R.id.profileMessageButton).setOnClickListener {
+            startActivity(Intent(this, ChatConversationActivity::class.java).apply {
+                putExtra(ChatConversationActivity.EXTRA_TITLE, shownName)
+                putExtra(ChatConversationActivity.EXTRA_TYPE, "Личные")
+                putExtra(ChatConversationActivity.EXTRA_AVATAR, intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1))
+            })
+        }
+        findViewById<Button>(R.id.profileCallButton).setOnClickListener {
+            toast("Звонок появится позже")
+        }
     }
 
     // Нижняя навигация открывает существующие основные разделы.
@@ -76,9 +119,14 @@ class ProfileActivity : AppCompatActivity() {
         )
         destinations.forEach { (id, destination) ->
             val item = findViewById<LinearLayout>(id)
-            item.isSelected = id == R.id.navProfile
+            item.isSelected = id == R.id.navProfile && isOwnProfile
             item.setOnClickListener {
-                if (id != R.id.navProfile) {
+                if (id == R.id.navProfile && !isOwnProfile) {
+                    // Нижняя вкладка «Профиль» возвращает к своему экрану.
+                    startActivity(Intent(this, ProfileActivity::class.java))
+                    overridePendingTransition(0, 0)
+                    finish()
+                } else if (id != R.id.navProfile) {
                     startActivity(Intent(this, destination))
                     overridePendingTransition(0, 0)
                     finish()
@@ -129,7 +177,7 @@ class ProfileActivity : AppCompatActivity() {
         }
         content.addView(TextView(this).apply {
             this.text = text
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             textSize = 15f
         })
         content.addView(TextView(this).apply {
@@ -142,38 +190,106 @@ class ProfileActivity : AppCompatActivity() {
         return card
     }
 
-    // Диалог позволяет проверить редактирование основных публичных полей.
+    // Фирменное окно редактирования не зависит от системного AlertDialog.
     private fun showEditProfile() {
-        val fields = LinearLayout(this).apply {
+        val dialog = Dialog(this)
+        val card = MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            cardElevation = dp(12).toFloat()
+            strokeWidth = dp(1)
+            strokeColor = getColor(R.color.outline)
+            setCardBackgroundColor(getColor(R.color.background))
+        }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
+            setPadding(dp(20), dp(20), dp(20), dp(18))
         }
-        val name = android.widget.EditText(this).apply {
-            hint = "Имя и фамилия"
-            setText(findViewById<TextView>(R.id.profileName).text)
-        }
-        val tag = android.widget.EditText(this).apply {
-            hint = "Юзертег"
-            setText(findViewById<TextView>(R.id.profileTag).text.toString().substringBefore(" · ").removePrefix("@"))
-        }
-        val about = android.widget.EditText(this).apply {
-            hint = "О себе"
-            minLines = 2
-            setText(findViewById<TextView>(R.id.profileAbout).text)
-        }
-        fields.addView(name)
-        fields.addView(tag)
-        fields.addView(about)
-        AlertDialog.Builder(this)
-            .setTitle("Редактировать профиль")
-            .setView(fields)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить") { _, _ ->
-                findViewById<TextView>(R.id.profileName).text = name.text.toString()
-                findViewById<TextView>(R.id.profileTag).text = "@${tag.text.toString().removePrefix("@")} · 🐦"
-                findViewById<TextView>(R.id.profileAbout).text = about.text.toString()
+        content.addView(TextView(this).apply {
+            text = "Редактировать профиль"
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_primary))
+        })
+        content.addView(TextView(this).apply {
+            text = "Эти данные видны другим пользователям"
+            textSize = 13f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, dp(4), 0, dp(14))
+        })
+        fun editor(hintText: String, value: String, multiline: Boolean = false) = EditText(this).apply {
+            hint = hintText
+            setText(value)
+            textSize = 14f
+            maxLines = if (multiline) 4 else 1
+            if (multiline) minLines = 2
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(getColor(R.color.block))
             }
-            .show()
+            layoutParams = LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
+        }
+        val nameInput = editor("Имя и фамилия", ownName)
+        val tagInput = editor("Юзертег", ownTag.removePrefix("@"))
+        val aboutInput = editor("О себе", ownAbout, multiline = true)
+        content.addView(nameInput)
+        content.addView(tagInput)
+        content.addView(aboutInput)
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        buttons.addView(TextView(this).apply {
+            text = "Отмена"
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setOnClickListener { dialog.dismiss() }
+        })
+        buttons.addView(Button(this).apply {
+            text = "Сохранить"
+            isAllCaps = false
+            setOnClickListener {
+                val newName = nameInput.text.toString().trim()
+                val newTag = tagInput.text.toString().trim().removePrefix("@")
+                if (newName.isNotEmpty() && newTag.isNotEmpty()) {
+                    ownName = newName
+                    ownTag = "@$newTag"
+                    ownAbout = aboutInput.text.toString().trim()
+                    getSharedPreferences("profile", MODE_PRIVATE).edit()
+                        .putString("name", ownName)
+                        .putString("tag", ownTag)
+                        .putString("about", ownAbout)
+                        .apply()
+                    findViewById<TextView>(R.id.profileName).text = ownName
+                    findViewById<TextView>(R.id.profileTag).text = "$ownTag · 🐦"
+                    findViewById<TextView>(R.id.profileAbout).text = ownAbout
+                    renderProfileContent()
+                    dialog.dismiss()
+                } else {
+                    Toast.makeText(this@ProfileActivity, "Заполните имя и юзертег", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        content.addView(buttons)
+        card.addView(content)
+        dialog.setContentView(card)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.35f)
+            setLayout(
+                minOf(dp(480), resources.displayMetrics.widthPixels - dp(40)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            setGravity(Gravity.CENTER)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                setBackgroundBlurRadius(dp(16))
+            }
+        }
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -185,3 +301,4 @@ class ProfileActivity : AppCompatActivity() {
         const val EXTRA_PROFILE_AVATAR = "profile_avatar"
     }
 }
+

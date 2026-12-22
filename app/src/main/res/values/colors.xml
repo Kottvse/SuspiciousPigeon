@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:android="http://schemas.android.com/apk/res/android">
+<resources>
+    <!-- Семантические цвета светлой темы. -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="background">#040405</color>
-    <color name="block">#2C2C31</color>
-    <color name="text_input">#5A5A61</color>
-    <color name="navigation_active">#9B5CFF</color>
-    <color name="navigation_inactive">#777777</color>
+    <color name="background">#FFFFFFFF</color>
+    <color name="surface_secondary">#FFF8F8F8</color>
+    <color name="block">#FFEEEEEE</color>
+    <color name="surface_disabled">#FFDDDDDD</color>
+    <color name="outline">#FFCCCCCC</color>
+    <color name="text_primary">#FF333333</color>
+    <color name="text_secondary">#FF505454</color>
+    <color name="text_hint">#FF777777</color>
+    <color name="text_input">#FFEEEEEE</color>
+    <color name="navigation_active">#FFFF6600</color>
+    <color name="navigation_inactive">#FF777777</color>
+    <color name="success">#FF65782C</color>
+    <color name="error">#FFB63F25</color>
+    <color name="on_accent">#FF202020</color>
+    <color name="avatar_background">#FFFFD4B5</color>
+    <color name="avatar_outline">#FFE56A18</color>
+    <color name="avatar_foreground">#FF713000</color>
 </resources>

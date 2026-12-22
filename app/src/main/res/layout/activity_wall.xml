@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Главный экран ленты: отдельная шапка, прокручиваемые карточки и общая навигация. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,8 +9,6 @@
     android:layout_height="match_parent"
     android:background="@color/background"
     tools:context=".wall.WallActivity">
-
-    <!-- Шапка стены с переходом к началу ленты и действиями пользователя. -->
     <LinearLayout
         android:id="@+id/wallHeader"
         android:layout_width="0dp"
@@ -22,19 +20,16 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <TextView
             android:id="@+id/wallUserAvatar"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:gravity="center"
             android:text="Я"
-            android:textColor="@color/white"
+            android:textColor="@color/avatar_foreground"
             android:textStyle="bold"
-            android:background="@drawable/navigation_item_selector"
+            android:background="@drawable/bg_avatar"
             android:contentDescription="Аватар пользователя" />
-
-        <!-- Нажатие на название возвращает ленту к первому посту. -->
         <TextView
             android:id="@+id/wallLogo"
             android:layout_width="0dp"
@@ -42,31 +37,36 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="Suspicious Pigeon"
-            android:textColor="@color/white"
+            android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold"
             android:clickable="true"
             android:focusable="true" />
-
         <Button
             android:id="@+id/wallHeaderAdd"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="+"
-            android:textSize="24sp"
-            android:contentDescription="Добавить пост" />
-
+            android:text=""
+            android:contentDescription="Добавить пост"
+            app:icon="@drawable/ic_action_add"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
         <Button
             android:id="@+id/wallNotifications"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="♧"
-            android:contentDescription="Уведомления" />
+            android:text=""
+            android:contentDescription="Уведомления"
+            app:icon="@drawable/ic_action_bell"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
     </LinearLayout>
-
-    <!-- Лента заполняется тестовыми карточками и прокручивается независимо от навигации. -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/wallFeedScroll"
         android:layout_width="0dp"
@@ -76,7 +76,6 @@
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <LinearLayout
             android:id="@+id/wallFeedContainer"
             android:layout_width="match_parent"
@@ -84,22 +83,21 @@
             android:orientation="vertical"
             android:padding="10dp" />
     </androidx.core.widget.NestedScrollView>
-
-    <!-- Дублирующая кнопка добавления поста у нижнего края контента. -->
     <Button
         android:id="@+id/wallFloatingAdd"
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_margin="16dp"
         android:minWidth="0dp"
-        android:text="+"
-        android:textSize="28sp"
-        android:elevation="6dp"
+        android:text=""
+        android:elevation="0dp"
         android:contentDescription="Добавить пост"
+        app:icon="@drawable/ic_action_add"
+        app:iconTint="@color/on_accent"
+        app:iconSize="26dp"
+        app:iconGravity="textStart"
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- Общая нижняя навигация приложения. -->
     <include
         android:id="@+id/bottomNavigation"
         layout="@layout/bottom_navigation"
@@ -108,5 +106,4 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
 </androidx.constraintlayout.widget.ConstraintLayout>

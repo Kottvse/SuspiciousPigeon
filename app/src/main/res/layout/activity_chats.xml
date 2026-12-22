@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Обзор чатов: шапка поиска, список бесед и каналов, нижняя навигация. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,8 +9,6 @@
     android:layout_height="match_parent"
     android:background="@color/background"
     tools:context=".chats.ChatsActivity">
-
-    <!-- Логотип, поиск и меню быстрых действий. -->
     <LinearLayout
         android:id="@+id/chatsHeader"
         android:layout_width="0dp"
@@ -22,19 +20,16 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <TextView
             android:id="@+id/chatsLogo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="SP"
-            android:textColor="@color/white"
+            android:textColor="@color/text_primary"
             android:textSize="20sp"
             android:textStyle="bold"
             android:paddingEnd="12dp"
             android:contentDescription="Suspicious Pigeon" />
-
-        <!-- Фильтруем видимые тестовые чаты по имени и последнему сообщению. -->
         <EditText
             android:id="@+id/chatSearch"
             android:layout_width="0dp"
@@ -45,20 +40,21 @@
             android:inputType="text"
             android:paddingHorizontal="12dp"
             android:backgroundTint="@color/text_input"
-            android:textColor="@color/white"
-            android:textColorHint="#CCCCCC" />
-
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_hint" />
         <Button
             android:id="@+id/chatsMenuButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="⋮"
-            android:textSize="24sp"
-            android:contentDescription="Меню чатов" />
+            android:text=""
+            android:contentDescription="Меню чатов"
+            app:icon="@drawable/ic_action_more"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
     </LinearLayout>
-
-    <!-- Прокручиваемый список последних диалогов. -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/chatsScroll"
         android:layout_width="0dp"
@@ -68,7 +64,6 @@
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <LinearLayout
             android:id="@+id/chatsList"
             android:layout_width="match_parent"
@@ -76,22 +71,21 @@
             android:orientation="vertical"
             android:paddingVertical="4dp" />
     </androidx.core.widget.NestedScrollView>
-
-    <!-- Создание беседы/канала вынесено над общей нижней навигацией. -->
     <Button
         android:id="@+id/createChatButton"
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_margin="16dp"
         android:minWidth="0dp"
-        android:text="+"
-        android:textSize="28sp"
-        android:elevation="6dp"
+        android:text=""
+        android:elevation="0dp"
         android:contentDescription="Создать беседу или канал"
+        app:icon="@drawable/ic_action_add"
+        app:iconTint="@color/on_accent"
+        app:iconSize="26dp"
+        app:iconGravity="textStart"
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- Общая навигация основных экранов приложения. -->
     <include
         android:id="@+id/bottomNavigation"
         layout="@layout/bottom_navigation"
@@ -100,5 +94,4 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
 </androidx.constraintlayout.widget.ConstraintLayout>

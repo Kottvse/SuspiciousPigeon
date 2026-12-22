@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Профиль показывает публичную карточку, личные данные и демонстрационные публикации. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,8 +9,6 @@
     android:layout_height="match_parent"
     android:background="@color/background"
     tools:context=".profille.ProfileActivity">
-
-    <!-- Прокручиваемое содержимое профиля остаётся над общей навигацией. -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/profileScroll"
         android:layout_width="0dp"
@@ -20,38 +18,48 @@
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingBottom="16dp">
-
-            <!-- Заголовок профиля и команда редактирования. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="58dp"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="16dp">
-
+                <Button
+                    android:id="@+id/profileBackButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="8dp"
+                    android:visibility="gone"
+                    android:text=""
+                    android:contentDescription="@string/profile_back"
+                    app:icon="@drawable/ic_action_back"
+                    app:iconTint="@color/text_primary"
+                    app:iconSize="20dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/surface_secondary" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Профиль"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="21sp"
                     android:textStyle="bold" />
-
                 <Button
                     android:id="@+id/profileEditButton"
                     android:layout_width="wrap_content"
                     android:layout_height="44dp"
                     android:text="Изменить"
-                    android:textAllCaps="false" />
+                    android:textAllCaps="false"
+                    app:icon="@drawable/ic_action_edit"
+                    app:iconTint="@color/on_accent"
+                    app:iconSize="18dp"
+                    app:iconGravity="textStart" />
             </LinearLayout>
-
-            <!-- Публичная карточка пользователя и основные действия. -->
             <LinearLayout
                 android:id="@+id/profileHero"
                 android:layout_width="match_parent"
@@ -59,28 +67,25 @@
                 android:orientation="vertical"
                 android:gravity="center"
                 android:padding="20dp">
-
                 <TextView
                     android:id="@+id/profileAvatar"
                     android:layout_width="92dp"
                     android:layout_height="92dp"
                     android:gravity="center"
                     android:text="АВ"
-                    android:textColor="@color/white"
+                    android:textColor="@color/avatar_foreground"
                     android:textSize="28sp"
                     android:textStyle="bold"
-                    android:background="@drawable/navigation_item_selector" />
-
+                    android:background="@drawable/bg_avatar" />
                 <TextView
                     android:id="@+id/profileName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Александр Воронов"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
-
                 <TextView
                     android:id="@+id/profileTag"
                     android:layout_width="wrap_content"
@@ -89,7 +94,14 @@
                     android:text="\@voronov · 🐦"
                     android:textColor="@color/navigation_active"
                     android:textSize="15sp" />
-
+                <TextView
+                    android:id="@+id/profileStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/profile_online"
+                    android:textColor="@color/success"
+                    android:textSize="13sp" />
                 <TextView
                     android:id="@+id/profileAbout"
                     android:layout_width="match_parent"
@@ -97,34 +109,49 @@
                     android:layout_marginTop="12dp"
                     android:gravity="center"
                     android:text="Люблю городские прогулки, книги и хорошие разговоры."
-                    android:textColor="#D0D0D4"
+                    android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
-
+                <LinearLayout
+                    android:id="@+id/profileActionRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center">
+                    <Button
+                        android:id="@+id/profileMessageButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="42dp"
+                        android:layout_marginEnd="8dp"
+                        android:text="@string/profile_message"
+                        android:textAllCaps="false" />
+                    <Button
+                        android:id="@+id/profileCallButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="42dp"
+                        android:text="@string/profile_call"
+                        android:textAllCaps="false" />
+                </LinearLayout>
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:gravity="center">
-
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingHorizontal="18dp"
                         android:text="12 публикаций"
-                        android:textColor="@color/white"
+                        android:textColor="@color/text_primary"
                         android:textStyle="bold" />
-
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingHorizontal="18dp"
                         android:text="48 контактов"
-                        android:textColor="@color/white"
+                        android:textColor="@color/text_primary"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
-
-            <!-- Закрытая для посторонних информация аккаунта. -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -133,44 +160,38 @@
                 android:text="Информация"
                 android:textColor="@color/navigation_active"
                 android:textStyle="bold" />
-
             <TextView
                 android:id="@+id/profileEmail"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="16dp"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:text="✉  alex.voronov@gmail.com" />
-
             <TextView
                 android:id="@+id/profilePhone"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="16dp"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:text="☎  +7 900 123-45-67" />
-
             <TextView
                 android:id="@+id/profileBirthday"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="16dp"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:text="🎂  14 августа 1998" />
-
             <TextView
                 android:id="@+id/profileCountry"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="16dp"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:text="⌖  Россия" />
-
-            <!-- Переключение между тестовыми вкладками контента пользователя. -->
             <LinearLayout
                 android:id="@+id/profileContentTabs"
                 android:layout_width="match_parent"
@@ -178,7 +199,6 @@
                 android:gravity="center"
                 android:orientation="horizontal"
                 android:layout_marginTop="8dp">
-
                 <TextView
                     android:id="@+id/profilePostsTab"
                     android:layout_width="0dp"
@@ -188,7 +208,6 @@
                     android:text="Публикации"
                     android:textColor="@color/navigation_active"
                     android:textStyle="bold" />
-
                 <TextView
                     android:id="@+id/profileMediaTab"
                     android:layout_width="0dp"
@@ -198,7 +217,6 @@
                     android:text="Медиа"
                     android:textColor="@color/navigation_inactive" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/profileContentList"
                 android:layout_width="match_parent"
@@ -207,8 +225,6 @@
                 android:paddingHorizontal="12dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
-
-    <!-- Общая нижняя навигация основных экранов. -->
     <include
         android:id="@+id/bottomNavigation"
         layout="@layout/bottom_navigation"
@@ -217,5 +233,4 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
-
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,4 +1,4 @@
-package com.kottvse.suspiciouspigeon.chats
+﻿package com.kottvse.suspiciouspigeon.chats
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -20,19 +21,23 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.card.MaterialCardView
 import com.kottvse.suspiciouspigeon.R
+import com.kottvse.suspiciouspigeon.comments.InlineCommentsView
+import com.kottvse.suspiciouspigeon.comments.PostComment
 
 // Отдельный экран подписки на канал и просмотра его публикаций.
 class ChannelActivity : AppCompatActivity() {
     private lateinit var postList: LinearLayout
     private lateinit var channelScroll: NestedScrollView
     private lateinit var pinnedLabel: TextView
+    private lateinit var pinnedBar: LinearLayout
+    private var currentPinnedIndex = 0
     private var channelTitle = "Городские новости"
     private var channelAvatar = "ГН"
     private var subscribed = true
     private var notificationsEnabled = true
     private val posts = mutableListOf(
         ChannelPost("Перекрытие улицы в субботу", "В эту субботу с 9:00 до 14:00 будет временно перекрыта центральная улица. Автобусы пойдут в объезд через проспект Мира.", "09:56", 238, 14, true, true),
-        ChannelPost("Встреча жителей района", "Приглашаем обсудить благоустройство сквера. Встречаемся сегодня в 18:30 у главного входа. Можно прийти со своими предложениями.", "Вчера, 18:20", 412, 27, false, false),
+        ChannelPost("Встреча жителей района", "Приглашаем обсудить благоустройство сквера. Встречаемся сегодня в 18:30 у главного входа. Можно прийти со своими предложениями.", "Вчера, 18:20", 412, 27, true, false),
         ChannelPost("График работы библиотеки", "На этой неделе библиотека работает по обычному расписанию. В пятницу клуб настольных игр начнётся в 19:00.", "Вчера, 10:14", 306, 11, false, false),
         ChannelPost("Новая детская площадка", "Во дворе дома 12 открыли обновлённую площадку. Спасибо всем соседям, кто помогал с организацией!", "Пн, 16:42", 891, 53, false, false)
     )
@@ -55,6 +60,10 @@ class ChannelActivity : AppCompatActivity() {
         postList = findViewById(R.id.channelPostList)
         channelScroll = findViewById(R.id.channelScroll)
         pinnedLabel = findViewById(R.id.channelPinned)
+        pinnedBar = findViewById(R.id.channelPinnedBar)
+        pinnedLabel.setOnClickListener { showNextPinnedPost() }
+        findViewById<Button>(R.id.channelPinnedListButton).setOnClickListener { showPinnedPosts() }
+        currentPinnedIndex = posts.count { it.pinned } - 1
         renderPosts()
 
         findViewById<Button>(R.id.channelBack).setOnClickListener { finish() }
@@ -71,6 +80,60 @@ class ChannelActivity : AppCompatActivity() {
         updateSubscriptionButton()
     }
 
+    // Обновляет плавающую плашку и нумерацию закрепов в порядке их показа.
+    private fun updatePinnedPostBar() {
+        val pinned = posts.filter { it.pinned }
+        if (pinned.isEmpty()) {
+            pinnedBar.visibility = View.GONE
+            currentPinnedIndex = 0
+            return
+        }
+        currentPinnedIndex = currentPinnedIndex.coerceIn(0, pinned.lastIndex)
+        val post = pinned[currentPinnedIndex]
+        pinnedBar.visibility = View.VISIBLE
+        pinnedLabel.text = "📌 Закреплённое сообщение #" + (currentPinnedIndex + 1) +
+            " из " + pinned.size + "\n" + post.title + ": " + post.body.take(72)
+    }
+
+    // Переходит к текущему закреплённому посту и показывает в плашке следующий.
+    private fun showNextPinnedPost() {
+        val pinned = posts.filter { it.pinned }
+        if (pinned.isEmpty()) return
+        val current = pinned[currentPinnedIndex.coerceIn(0, pinned.lastIndex)]
+        val itemIndex = posts.indexOf(current)
+        postList.getChildAt(itemIndex)?.let { target ->
+            channelScroll.smoothScrollTo(0, target.top)
+        }
+        currentPinnedIndex = (currentPinnedIndex + 1) % pinned.size
+        updatePinnedPostBar()
+    }
+
+    // Открывает весь список закрепов и позволяет быстро перейти к выбранному.
+    private fun showPinnedPosts() {
+        val pinned = posts.filter { it.pinned }
+        if (pinned.isEmpty()) return
+        val labels = pinned.mapIndexed { index, post ->
+            "#" + (index + 1) + " · " + post.title + ": " + post.body
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Закреплённые сообщения (" + pinned.size + ")")
+            .setItems(labels) { _, index ->
+                currentPinnedIndex = index
+                updatePinnedPostBar()
+                val itemIndex = posts.indexOf(pinned[index])
+                postList.getChildAt(itemIndex)?.let { target ->
+                    channelScroll.smoothScrollTo(0, target.top)
+                }
+            }
+            .setNeutralButton("Открепить все") { _, _ ->
+                posts.forEach { it.pinned = false }
+                currentPinnedIndex = 0
+                renderPosts()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
     private fun updateSubscriptionButton() {
         findViewById<Button>(R.id.channelSubscribe).text =
             if (subscribed) "Вы подписаны" else "Подписаться"
@@ -82,9 +145,7 @@ class ChannelActivity : AppCompatActivity() {
     private fun renderPosts() {
         postList.removeAllViews()
         posts.forEach { post -> postList.addView(createPostCard(post)) }
-        val pinned = posts.firstOrNull { it.pinned }
-        pinnedLabel.visibility = if (pinned == null) View.GONE else View.VISIBLE
-        pinnedLabel.text = pinned?.let { "📌 ${it.body.take(64)}" } ?: ""
+        updatePinnedPostBar()
     }
 
     private fun createPostCard(post: ChannelPost): View {
@@ -121,12 +182,12 @@ class ChannelActivity : AppCompatActivity() {
             text = channelTitle
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
         })
         identity.addView(TextView(this).apply {
             text = if (post.edited) "${post.time} · ред." else post.time
             textSize = 12f
-            setTextColor(getColor(android.R.color.darker_gray))
+            setTextColor(getColor(R.color.text_secondary))
         })
         header.addView(identity)
 
@@ -134,7 +195,7 @@ class ChannelActivity : AppCompatActivity() {
             text = "⋮"
             textSize = 26f
             gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(42))
             contentDescription = "Действия с постом"
         }
@@ -147,14 +208,14 @@ class ChannelActivity : AppCompatActivity() {
                 text = post.title
                 textSize = 17f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(R.color.white))
+                setTextColor(getColor(R.color.text_primary))
                 setPadding(0, dp(10), 0, dp(4))
             })
         }
         val postBody = TextView(this).apply {
             text = post.body
             textSize = 15f
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             setPadding(0, dp(4), 0, dp(6))
             maxLines = if (post.expanded) Int.MAX_VALUE else 5
             ellipsize = if (post.expanded) null else android.text.TextUtils.TruncateAt.END
@@ -176,35 +237,39 @@ class ChannelActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        footer.addView(TextView(this).apply {
-            text = "♡ ${post.likes}"
-            setTextColor(getColor(R.color.white))
-            setPadding(0, dp(8), dp(16), dp(8))
-            setOnClickListener {
-                post.liked = !post.liked
-                post.likes += if (post.liked) 1 else -1
-                renderPosts()
-            }
+        footer.addView(actionCounter(
+            if (post.liked) R.drawable.ic_action_like_filled else R.drawable.ic_action_like_outline,
+            post.likes
+        ) {
+            post.liked = !post.liked
+            post.likes += if (post.liked) 1 else -1
+            renderPosts()
         })
         footer.addView(TextView(this).apply {
             text = "◯ ${post.comments} комментариев"
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             setPadding(dp(6), dp(8), dp(12), dp(8))
-            setOnClickListener { showComments(post) }
+            setOnClickListener { post.commentsExpanded = !post.commentsExpanded; renderPosts() }
         })
-        footer.addView(TextView(this).apply {
-            text = "↗"
-            setTextColor(getColor(R.color.white))
-            setPadding(dp(8), dp(8), dp(12), dp(8))
-            setOnClickListener { sharePost(post) }
-        })
-        footer.addView(TextView(this).apply {
-            text = "◉ ${post.views}"
-            gravity = Gravity.END
-            setTextColor(getColor(android.R.color.darker_gray))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
+        footer.addView(actionCounter(R.drawable.ic_action_share, label = "Поделиться") { sharePost(post) })
+        footer.addView(actionCounter(R.drawable.ic_action_views, post.views, alignEnd = true))
         content.addView(footer)
+        // Комментарии разворачиваются непосредственно под постом канала.
+        if (post.commentsExpanded) {
+            content.addView(
+                InlineCommentsView.create(
+                    activity = this,
+                    comments = post.commentItems,
+                    initialCount = post.comments,
+                    currentUserName = "Александр Воронов",
+                    isPostOwner = true,
+                    showAll = post.showAllComments,
+                    onShowAllChanged = { post.showAllComments = it },
+                    onCountChanged = { post.comments = (post.comments + it).coerceAtLeast(0) },
+                    onRefresh = { renderPosts() }
+                )
+            )
+        }
         card.addView(content)
         return card
     }
@@ -233,9 +298,10 @@ class ChannelActivity : AppCompatActivity() {
                 true
             }
             menu.add(if (post.pinned) "Открепить" else "Закрепить").setOnMenuItemClickListener {
-                posts.forEach { it.pinned = false }
                 post.pinned = !post.pinned
+                if (post.pinned) currentPinnedIndex = posts.filter { it.pinned }.indexOf(post)
                 renderPosts()
+                toast(if (post.pinned) "Пост закреплён" else "Закрепление снято")
                 true
             }
             menu.add("Редактировать пост").setOnMenuItemClickListener {
@@ -333,12 +399,12 @@ class ChannelActivity : AppCompatActivity() {
         })
         details.addView(TextView(this).apply {
             text = "Новости, объявления и важные события нашего сообщества."
-            setTextColor(getColor(R.color.white))
+            setTextColor(getColor(R.color.text_primary))
             setPadding(0, dp(12), 0, dp(12))
         })
         details.addView(TextView(this).apply {
             text = "Публикации · Медиа · Файлы · Ссылки · Голосовые"
-            setTextColor(getColor(android.R.color.darker_gray))
+            setTextColor(getColor(R.color.text_secondary))
         })
         AlertDialog.Builder(this)
             .setTitle(channelTitle)
@@ -352,21 +418,32 @@ class ChannelActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showComments(post: ChannelPost) {
-        val input = EditText(this).apply { hint = "Написать комментарий" }
-        AlertDialog.Builder(this)
-            .setTitle("Комментарии · ${post.comments}")
-            .setMessage("Мария: Спасибо за информацию!\nИлья: Очень полезно.")
-            .setView(input)
-            .setNegativeButton("Закрыть", null)
-            .setPositiveButton("Отправить") { _, _ ->
-                if (input.text.isNotBlank()) {
-                    post.comments += 1
-                    toast("Комментарий добавлен (демо)")
-                    renderPosts()
-                }
-            }
-            .show()
+    // Единый вид счётчика с тематической иконкой внизу публикации.
+    private fun actionCounter(
+        icon: Int,
+        count: Int? = null,
+        label: String? = null,
+        alignEnd: Boolean = false,
+        onClick: (() -> Unit)? = null
+    ) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(ImageView(this@ChannelActivity).apply {
+            setImageResource(icon)
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+            contentDescription = label ?: "Действие"
+        })
+        if (count != null || label != null) {
+            addView(TextView(this@ChannelActivity).apply {
+                text = label ?: count.toString()
+                textSize = 12f
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(dp(4), 0, 0, 0)
+            })
+        }
+        setPadding(dp(6), dp(8), dp(12), dp(8))
+        if (alignEnd) layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.END }
+        onClick?.let { setOnClickListener { it() } }
     }
 
     private fun sharePost(post: ChannelPost) {
@@ -391,7 +468,10 @@ class ChannelActivity : AppCompatActivity() {
         var likes: Int = 0,
         var liked: Boolean = false,
         var edited: Boolean = false,
-        var expanded: Boolean = false
+        var expanded: Boolean = false,
+        var commentsExpanded: Boolean = false,
+        var showAllComments: Boolean = false,
+        val commentItems: MutableList<PostComment> = mutableListOf()
     )
 
     companion object {
@@ -399,3 +479,10 @@ class ChannelActivity : AppCompatActivity() {
         const val EXTRA_AVATAR = "channel_avatar"
     }
 }
+
+
+
+
+
+
+

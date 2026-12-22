@@ -1,3 +1,35 @@
 <resources>
+    <!-- Shared labels use Android resources so the selected app locale applies immediately. -->
     <string name="app_name">Suspicious Pigeon</string>
+    <string name="nav_wall">Стена</string>
+    <string name="nav_chats">Чаты</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_profile">Профиль</string>
+    <string name="profile_online">в сети</string>
+    <string name="profile_recently_seen">был(а) недавно</string>
+    <string name="profile_message">Сообщение</string>
+    <string name="profile_call">Звонок</string>
+    <string name="profile_back">Назад</string>
+    <string name="pinned_messages">Все закреплённые сообщения</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_notifications_section">Уведомления</string>
+    <string name="settings_show_message">Показывать текст сообщения</string>
+    <string name="settings_privacy_section">Приватность и безопасность</string>
+    <string name="settings_privacy">🔒  Приватность</string>
+    <string name="settings_security">🛡  Безопасность аккаунта</string>
+    <string name="settings_blocked">🚫  Заблокированные пользователи</string>
+    <string name="settings_appearance_section">Оформление и данные</string>
+    <string name="settings_dark_theme">Тёмная тема</string>
+    <string name="settings_storage">🗂  Данные и память</string>
+    <string name="settings_language">🌐  Язык приложения · %1$s</string>
+    <string name="settings_help_section">Помощь</string>
+    <string name="settings_help">❔  Задать вопрос</string>
+    <string name="settings_about">ℹ  О приложении</string>
+    <string name="settings_logout">Выйти из аккаунта</string>
+    <string name="language_dialog_title">Язык приложения</string>
+    <string name="language_russian">Русский</string>
+    <string name="language_english">English</string>
+    <string name="language_selected_ru">Выбран русский язык</string>
+    <string name="language_selected_en">Выбран английский язык</string>
 </resources>

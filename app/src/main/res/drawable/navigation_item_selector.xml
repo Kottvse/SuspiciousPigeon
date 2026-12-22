@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Подсвечиваем активный пункт фоновым оттенком, сохраняя общий стиль навигации. -->
+<!-- Активная навигация получает лёгкую заливку из адаптивного токена. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
-            <solid android:color="#332C2C31" />
+            <corners android:radius="18dp" />
+            <solid android:color="@color/surface_secondary" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
+            <corners android:radius="18dp" />
             <solid android:color="@android:color/transparent" />
         </shape>
     </item>

@@ -1,8 +1,27 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+<resources>
+    <!-- Светлая системная тема приложения, выбранная палитра хранится в colors.xml. -->
     <style name="Base.Theme.SuspiciousPigeon" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/navigation_active</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorSecondary">@color/navigation_active</item>
+        <item name="colorOnSecondary">@color/on_accent</item>
+        <item name="colorSurface">@color/block</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_secondary</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/white</item>
+        <item name="android:colorAccent">@color/navigation_active</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="materialButtonStyle">@style/Widget.SuspiciousPigeon.Button</item>
+        <item name="editTextStyle">@style/Widget.SuspiciousPigeon.EditText</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.SuspiciousPigeon.AlertDialog</item>
+        <item name="android:alertDialogTheme">@style/ThemeOverlay.SuspiciousPigeon.AlertDialog</item>
     </style>
 
     <style name="Theme.SuspiciousPigeon" parent="Base.Theme.SuspiciousPigeon" />

@@ -153,7 +153,7 @@ class RegisterActivity : AppCompatActivity() {
         }
     }
 
-    // Пользователь выбирает дату привычным системным календарём Android.
+    // ������������ �������� ���� ��������� ��������� ��������� Android.
     private fun setupBirthDatePicker() {
         val birthDateInput = findViewById<EditText>(R.id.textInputBirthDate)
         birthDateInput.setOnClickListener {
@@ -200,3 +200,4 @@ class RegisterActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
+

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Экран канала без нижней навигации: публикации идут от имени канала. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -7,8 +7,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
-
-    <!-- Возврат к списку, открытие сведений и управление каналом. -->
     <LinearLayout
         android:id="@+id/channelHeader"
         android:layout_width="0dp"
@@ -20,24 +18,26 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <Button
             android:id="@+id/channelBack"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="←"
-            android:contentDescription="Назад к чатам" />
-
+            android:text=""
+            android:contentDescription="Назад к чатам"
+            app:icon="@drawable/ic_action_back"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
         <TextView
             android:id="@+id/channelAvatar"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:gravity="center"
             android:text="К"
-            android:textColor="@color/white"
-            android:background="@drawable/navigation_item_selector" />
-
+            android:textColor="@color/avatar_foreground"
+            android:background="@drawable/bg_avatar" />
         <LinearLayout
             android:id="@+id/channelInfoTarget"
             android:layout_width="0dp"
@@ -48,62 +48,85 @@
             android:paddingHorizontal="10dp"
             android:clickable="true"
             android:focusable="true">
-
             <TextView
                 android:id="@+id/channelTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Название канала"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:textStyle="bold"
                 android:textSize="16sp"
                 android:maxLines="1" />
-
             <TextView
                 android:id="@+id/channelSubscribers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="подписчики"
-                android:textColor="#B8B8BE"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
-
         <Button
             android:id="@+id/channelMenu"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="⋮"
-            android:textSize="22sp"
-            android:contentDescription="Действия канала" />
+            android:text=""
+            android:contentDescription="Действия канала"
+            app:icon="@drawable/ic_action_more"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
     </LinearLayout>
-
-    <!-- Закреплённая публикация отображается отдельной полосой, как в привычных каналах. -->
-    <TextView
-        android:id="@+id/channelPinned"
+    <!-- Плашка показывает текущий закреп, а кнопка справа открывает все закрепы. -->
+    <LinearLayout
+        android:id="@+id/channelPinnedBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:background="@color/block"
-        android:text="📌 Закреплённое сообщение"
-        android:textColor="@color/white"
         android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@id/channelHeader"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- Хронологическая лента постов канала. -->
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView
+            android:id="@+id/channelPinned"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp"
+            android:paddingVertical="10dp"
+            android:text="📌 Закреплённое сообщение"
+            android:textColor="@color/text_primary"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:clickable="true"
+            android:focusable="true" />
+        <Button
+            android:id="@+id/channelPinnedListButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="@string/pinned_messages"
+            app:icon="@drawable/ic_action_pinned_list"
+            app:iconTint="@color/text_primary"
+            app:iconSize="20dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
+    </LinearLayout>
     <androidx.core.widget.NestedScrollView
         android:id="@+id/channelScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/channelPinned"
+        app:layout_constraintTop_toBottomOf="@id/channelPinnedBar"
         app:layout_constraintBottom_toTopOf="@id/channelActions"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <LinearLayout
             android:id="@+id/channelPostList"
             android:layout_width="match_parent"
@@ -111,8 +134,6 @@
             android:orientation="vertical"
             android:padding="10dp" />
     </androidx.core.widget.NestedScrollView>
-
-    <!-- Подписка и уведомления остаются доступны под лентой. -->
     <LinearLayout
         android:id="@+id/channelActions"
         android:layout_width="0dp"
@@ -124,7 +145,6 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <Button
             android:id="@+id/channelSubscribe"
             android:layout_width="0dp"
@@ -132,13 +152,17 @@
             android:layout_weight="1"
             android:text="Подписаться"
             android:textAllCaps="false" />
-
         <Button
             android:id="@+id/channelNotifications"
             android:layout_width="52dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="🔔"
-            android:contentDescription="Уведомления канала" />
+            android:text=""
+            android:contentDescription="Уведомления канала"
+            app:icon="@drawable/ic_action_bell"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

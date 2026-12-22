@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Диалог личного чата или беседы; нижней навигации у экрана диалога нет. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -7,8 +7,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
-
-    <!-- Шапка возвращает в список и открывает сведения о чате. -->
     <LinearLayout
         android:id="@+id/conversationHeader"
         android:layout_width="0dp"
@@ -20,25 +18,26 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <Button
             android:id="@+id/conversationBack"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="←"
-            android:textSize="22sp"
-            android:contentDescription="Назад к чатам" />
-
+            android:text=""
+            android:contentDescription="Назад к чатам"
+            app:icon="@drawable/ic_action_back"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
         <TextView
             android:id="@+id/conversationAvatar"
             android:layout_width="42dp"
             android:layout_height="42dp"
             android:gravity="center"
             android:text="Ч"
-            android:textColor="@color/white"
-            android:background="@drawable/navigation_item_selector" />
-
+            android:textColor="@color/avatar_foreground"
+            android:background="@drawable/bg_avatar" />
         <LinearLayout
             android:id="@+id/conversationProfileTarget"
             android:layout_width="0dp"
@@ -49,55 +48,98 @@
             android:paddingStart="10dp"
             android:clickable="true"
             android:focusable="true">
-
             <TextView
                 android:id="@+id/conversationTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Имя чата"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:textStyle="bold"
                 android:textSize="16sp"
                 android:maxLines="1" />
-
             <TextView
                 android:id="@+id/conversationSubtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="был(а) недавно"
-                android:textColor="#B8B8BE"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
-
         <Button
             android:id="@+id/conversationCall"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="☎"
-            android:contentDescription="Позвонить" />
-
+            android:text=""
+            android:contentDescription="Позвонить"
+            app:icon="@drawable/ic_action_call"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
         <Button
             android:id="@+id/conversationMenu"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
-            android:text="⋮"
-            android:textSize="22sp"
-            android:contentDescription="Действия чата" />
+            android:text=""
+            android:contentDescription="Действия чата"
+            app:icon="@drawable/ic_action_more"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/surface_secondary" />
     </LinearLayout>
-
-    <!-- Переписка прокручивается отдельно от поля ввода. -->
+    <!-- Плашка переключает закрепы, кнопка справа открывает общий список. -->
+    <LinearLayout
+        android:id="@+id/conversationPinnedBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/surface_secondary"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/conversationHeader"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView
+            android:id="@+id/conversationPinned"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:clickable="true"
+            android:focusable="true" />
+        <Button
+            android:id="@+id/conversationPinnedListButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="@string/pinned_messages"
+            app:icon="@drawable/ic_action_pinned_list"
+            app:iconTint="@color/text_primary"
+            app:iconSize="20dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/block" />
+    </LinearLayout>
     <androidx.core.widget.NestedScrollView
         android:id="@+id/conversationScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/conversationHeader"
+        app:layout_constraintTop_toBottomOf="@id/conversationPinnedBar"
         app:layout_constraintBottom_toTopOf="@id/messageComposer"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
         <LinearLayout
             android:id="@+id/messageList"
             android:layout_width="match_parent"
@@ -106,64 +148,136 @@
             android:orientation="vertical"
             android:padding="12dp" />
     </androidx.core.widget.NestedScrollView>
-
-    <!-- Композер сохраняет место для стикеров, текста, вложений и голосовой заглушки. -->
+    <!-- Контекст ответа располагается над строкой ввода в виде компактной цитаты. -->
     <LinearLayout
         android:id="@+id/messageComposer"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp"
         android:background="@color/block"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
-        <Button
-            android:id="@+id/messageSticker"
-            android:layout_width="44dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text="☺"
-            android:contentDescription="Эмодзи и стикеры" />
-
-        <EditText
-            android:id="@+id/messageInput"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:id="@+id/replyPreview"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="Сообщение"
-            android:inputType="textCapSentences|textMultiLine"
-            android:maxLines="4"
-            android:paddingHorizontal="10dp"
-            android:textColor="@color/white"
-            android:textColorHint="#CCCCCC"
-            android:backgroundTint="@color/text_input" />
-
-        <Button
-            android:id="@+id/messageAttach"
-            android:layout_width="44dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text="📎"
-            android:contentDescription="Прикрепить файл" />
-
-        <Button
-            android:id="@+id/messageVoice"
-            android:layout_width="44dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text="🎙"
-            android:contentDescription="Голосовое сообщение" />
-
-        <Button
-            android:id="@+id/messageSend"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text="➤"
             android:visibility="gone"
-            android:contentDescription="Отправить сообщение" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:background="@color/surface_secondary">
+            <View
+                android:layout_width="3dp"
+                android:layout_height="match_parent"
+                android:background="@color/navigation_active" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="8dp">
+                <TextView
+                    android:id="@+id/replyPreviewSender"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/navigation_active"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+                <TextView
+                    android:id="@+id/replyPreviewText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+            <Button
+                android:id="@+id/replyPreviewCancel"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:text="×"
+                android:textSize="20sp"
+                android:textColor="@color/text_secondary"
+                android:backgroundTint="@color/surface_secondary"
+                android:contentDescription="Отменить ответ" />
+        </LinearLayout>
+        <!-- Основная строка остаётся горизонтальной при вертикальном контейнере. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/messageSticker"
+                android:layout_width="44dp"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:text=""
+                android:contentDescription="Эмодзи и стикеры"
+                app:icon="@drawable/ic_action_smile"
+                app:iconTint="@color/text_primary"
+                app:iconSize="22dp"
+                app:iconGravity="textStart"
+                app:backgroundTint="@color/surface_secondary" />
+            <EditText
+                android:id="@+id/messageInput"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Сообщение"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLines="4"
+                android:paddingHorizontal="10dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
+                android:backgroundTint="@color/text_input" />
+            <Button
+                android:id="@+id/messageAttach"
+                android:layout_width="44dp"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:text=""
+                android:contentDescription="Прикрепить файл"
+                app:icon="@drawable/ic_action_attach"
+                app:iconTint="@color/text_primary"
+                app:iconSize="22dp"
+                app:iconGravity="textStart"
+                app:backgroundTint="@color/surface_secondary" />
+            <Button
+                android:id="@+id/messageVoice"
+                android:layout_width="44dp"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:text=""
+                android:contentDescription="Голосовое сообщение"
+                app:icon="@drawable/ic_action_mic"
+                app:iconTint="@color/text_primary"
+                app:iconSize="22dp"
+                app:iconGravity="textStart"
+                app:backgroundTint="@color/surface_secondary" />
+            <Button
+                android:id="@+id/messageSend"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:minWidth="0dp"
+                android:text=""
+                android:visibility="gone"
+                android:contentDescription="Отправить сообщение"
+                app:icon="@drawable/ic_action_send"
+                app:iconTint="@color/on_accent"
+                app:iconSize="22dp"
+                app:iconGravity="textStart" />
+        </LinearLayout>
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

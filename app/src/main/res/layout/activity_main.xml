@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Экран авторизации: карточка остаётся в центре и ограничена шириной на больших экранах. -->
+<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,8 +9,6 @@
     android:layout_height="match_parent"
     android:background="@color/background"
     tools:context=".MainActivity">
-
-    <!-- Существующая карточка авторизации с адаптивной шириной. -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/loginMainBG"
         android:layout_width="0dp"
@@ -25,26 +23,21 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
-
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="24dp">
-
-            <!-- Название приложения сохраняет главный визуальный акцент экрана. -->
             <TextView
                 android:id="@+id/appNameLogin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Suspicious Pigeon"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
-
-            <!-- Поле принимает логин или адрес электронной почты. -->
             <EditText
                 android:id="@+id/loginInputLogin"
                 android:layout_width="0dp"
@@ -53,13 +46,11 @@
                 android:hint="Логин / Почта"
                 android:inputType="text"
                 android:singleLine="true"
-                android:textColor="@color/white"
-                android:textColorHint="#888888"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/appNameLogin" />
-
-            <!-- Поле скрывает вводимый пароль. -->
             <EditText
                 android:id="@+id/passwordInpupLogin"
                 android:layout_width="0dp"
@@ -68,13 +59,11 @@
                 android:hint="Пароль"
                 android:inputType="textPassword"
                 android:singleLine="true"
-                android:textColor="@color/white"
-                android:textColorHint="#888888"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/loginInputLogin" />
-
-            <!-- Существующая кнопка входа. -->
             <Button
                 android:id="@+id/loginButton"
                 android:layout_width="0dp"
@@ -85,8 +74,6 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/passwordInpupLogin" />
-
-            <!-- Существующая кнопка перехода к регистрации. -->
             <Button
                 android:id="@+id/registerButton"
                 android:layout_width="0dp"
@@ -98,8 +85,6 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/loginButton"
                 app:layout_constraintBottom_toBottomOf="parent" />
-
         </androidx.constraintlayout.widget.ConstraintLayout>
     </com.google.android.material.card.MaterialCardView>
-
 </androidx.constraintlayout.widget.ConstraintLayout>

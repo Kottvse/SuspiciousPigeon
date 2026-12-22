@@ -11,6 +11,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import com.kottvse.suspiciouspigeon.SuspiciousPigeonApplication
 import com.kottvse.suspiciouspigeon.MainActivity
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.chats.ChatsActivity
@@ -63,8 +64,12 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<SwitchCompat>(R.id.switchMessagePreview).setOnCheckedChangeListener { _, enabled ->
             toast(if (enabled) "Предпросмотр сообщений включён" else "Предпросмотр сообщений скрыт")
         }
-        findViewById<SwitchCompat>(R.id.switchDarkTheme).setOnCheckedChangeListener { _, enabled ->
-            toast(if (enabled) "Тёмная тема включена" else "Смена темы будет доступна позже")
+        // Состояние переключателя синхронизируется с сохранённой темой приложения.
+        findViewById<SwitchCompat>(R.id.switchDarkTheme).apply {
+            isChecked = SuspiciousPigeonApplication.isDarkTheme(this@SettingsActivity)
+            setOnCheckedChangeListener { _, enabled ->
+                SuspiciousPigeonApplication.setDarkTheme(this@SettingsActivity, enabled)
+            }
         }
     }
 
@@ -85,15 +90,27 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.settingStorage).setOnClickListener {
             showInfo("Данные и память", "Кэш: 24 МБ\nМедиафайлы: 86 МБ\nОчистка данных пока недоступна.")
         }
-        findViewById<TextView>(R.id.settingLanguage).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Язык приложения")
-                .setSingleChoiceItems(arrayOf("Русский", "English"), 0) { dialog, index ->
-                    toast(if (index == 0) "Выбран русский язык" else "English selected (demo)")
+        findViewById<TextView>(R.id.settingLanguage).apply {
+            val currentLanguage = SuspiciousPigeonApplication.getLanguage(this@SettingsActivity)
+            text = getString(
+                R.string.settings_language,
+                getString(if (currentLanguage == "en") R.string.language_english else R.string.language_russian)
+            )
+            setOnClickListener {
+            AlertDialog.Builder(this@SettingsActivity)
+                .setTitle(R.string.language_dialog_title)
+                .setSingleChoiceItems(
+                    arrayOf(getString(R.string.language_russian), getString(R.string.language_english)),
+                    if (currentLanguage == "en") 1 else 0
+                ) { dialog, index ->
+                    val language = if (index == 1) "en" else "ru"
+                    SuspiciousPigeonApplication.setLanguage(this@SettingsActivity, language)
+                    toast(getString(if (index == 1) R.string.language_selected_en else R.string.language_selected_ru))
                     dialog.dismiss()
                 }
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(android.R.string.cancel, null)
                 .show()
+            }
         }
         findViewById<TextView>(R.id.settingHelp).setOnClickListener {
             showInfo("Помощь", "Опишите вопрос команде поддержки. В прототипе отправка обращения не подключена.")
@@ -126,3 +143,4 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }
+
