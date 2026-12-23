@@ -2,6 +2,8 @@
 
 import android.app.Activity
 import android.graphics.Typeface
+import android.text.TextWatcher
+import android.text.Editable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -11,6 +13,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.kottvse.suspiciouspigeon.R
+import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 
 // Создаёт компактную ветку комментариев прямо под содержимым поста.
 object InlineCommentsView {
@@ -54,7 +57,7 @@ object InlineCommentsView {
         val input = EditText(activity).apply {
             tag = "commentComposer"
             hint = "Написать комментарий..."
-            maxLines = 3
+            maxLines = 6
             textSize = 13f
             setPadding(dp(activity, 12), dp(activity, 7), dp(activity, 12), dp(activity, 7))
             background = GradientDrawable().apply {
@@ -62,6 +65,34 @@ object InlineCommentsView {
                 setColor(activity.getColor(R.color.block))
             }
         }
+
+        val expandComposer = TextView(activity).apply {
+            text = "⤢"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(activity.getColor(R.color.text_primary))
+            contentDescription = "Развернуть поле ввода"
+            visibility = View.GONE
+            setPadding(dp(activity, 8), 0, dp(activity, 8), 0)
+            setOnClickListener {
+                FullscreenTextEditor.show(
+                    activity = activity,
+                    title = "Комментарий",
+                    initialText = input.text.toString(),
+                    hint = input.hint.toString()
+                ) { updatedText ->
+                    input.setText(updatedText)
+                    input.setSelection(input.text.length)
+                }
+            }
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                input.post { expandComposer.visibility = if (input.lineCount >= 6) View.VISIBLE else View.GONE }
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
 
         fun action(label: String, onClick: (View) -> Unit) = TextView(activity).apply {
             text = label
@@ -187,6 +218,7 @@ object InlineCommentsView {
         }
 
         composerRow.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composerRow.addView(expandComposer)
         composerRow.addView(action("➤") {
             val body = input.text.toString().trim()
             if (body.isNotEmpty()) {

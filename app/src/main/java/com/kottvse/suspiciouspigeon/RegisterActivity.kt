@@ -20,6 +20,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 class RegisterActivity : AppCompatActivity() {
@@ -55,11 +56,7 @@ class RegisterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_register)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
+        findViewById<android.view.View>(R.id.main).applySystemAndImeInsets()
 
         title = findViewById(R.id.appNameLogin)
         accountStep = findViewById(R.id.registrationAccountStep)

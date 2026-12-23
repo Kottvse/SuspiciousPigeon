@@ -9,6 +9,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import com.kottvse.suspiciouspigeon.SuspiciousPigeonApplication
@@ -25,11 +26,7 @@ class SettingsActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_settings)
         // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        findViewById<android.view.View>(R.id.main).applySystemAndImeInsets()
         setupBottomNavigation()
         setupSwitches()
         setupActions()

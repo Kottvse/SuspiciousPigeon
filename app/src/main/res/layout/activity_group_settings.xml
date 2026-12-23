@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Отдельный экран информации и управления беседой, только для групповых чатов. -->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/groupSettingsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background">
+
+    <!-- Верхняя строка переключается между информацией и редактированием беседы. -->
+    <LinearLayout
+        android:id="@+id/groupSettingsToolbar"
+        android:layout_width="0dp"
+        android:layout_height="60dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp"
+        android:background="@color/background"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <Button
+            android:id="@+id/groupSettingsBack"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="Назад"
+            app:icon="@drawable/ic_action_back"
+            app:iconTint="@color/text_primary"
+            app:iconSize="22dp"
+            app:backgroundTint="@color/surface_secondary" />
+
+        <TextView
+            android:id="@+id/groupSettingsToolbarTitle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="Информация о беседе"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <Button
+            android:id="@+id/groupEditButton"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="Настройки беседы"
+            app:icon="@drawable/ic_action_edit"
+            app:iconTint="@color/text_primary"
+            app:iconSize="20dp"
+            app:backgroundTint="@color/surface_secondary" />
+
+        <Button
+            android:id="@+id/groupSaveButton"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text="Сохранить"
+            android:textColor="@color/text_primary"
+            android:visibility="gone"
+            app:backgroundTint="@color/surface_secondary" />
+
+        <Button
+            android:id="@+id/groupMoreButton"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="Дополнительные действия"
+            app:icon="@drawable/ic_action_more"
+            app:iconTint="@color/text_primary"
+            app:iconSize="20dp"
+            app:backgroundTint="@color/surface_secondary" />
+    </LinearLayout>
+
+    <!-- Прокручивается только содержимое, верхняя панель остаётся закреплённой. -->
+    <ScrollView
+        android:id="@+id/groupSettingsScroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        app:layout_constraintTop_toBottomOf="@id/groupSettingsToolbar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="28dp">
+
+            <!-- Главный профиль группы: аватар, название, участники и быстрые действия. -->
+            <LinearLayout
+                android:id="@+id/groupProfileContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/groupHeroAvatar"
+                    android:layout_width="112dp"
+                    android:layout_height="112dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:text="С"
+                    android:textColor="@color/avatar_foreground"
+                    android:textSize="42sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/bg_avatar" />
+
+                <TextView
+                    android:id="@+id/groupHeroName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:textColor="@color/text_primary"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/groupHeroMemberCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="15sp" />
+
+                <LinearLayout
+                    android:id="@+id/groupQuickActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:orientation="horizontal"
+                    android:gravity="center" />
+
+                <Button
+                    android:id="@+id/groupAddParticipants"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center_vertical"
+                    android:text="＋     Добавить участников"
+                    android:textColor="@color/text_primary"
+                    app:backgroundTint="@color/block" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="16dp"
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:id="@+id/groupTabs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:background="@drawable/bg_picker_search"
+                        android:paddingHorizontal="4dp" />
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:id="@+id/groupTabContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Параметры, доступные через кнопку редактирования в шапке. -->
+            <LinearLayout
+                android:id="@+id/groupEditContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp"
+                    android:background="@drawable/bg_styled_dialog">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:id="@+id/groupEditAvatar"
+                            android:layout_width="76dp"
+                            android:layout_height="76dp"
+                            android:gravity="center"
+                            android:text="С"
+                            android:textColor="@color/avatar_foreground"
+                            android:textSize="30sp"
+                            android:textStyle="bold"
+                            android:background="@drawable/bg_avatar" />
+                        <EditText
+                            android:id="@+id/groupNameInput"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="14dp"
+                            android:hint="Название беседы"
+                            android:singleLine="true"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_hint"
+                            android:backgroundTint="@color/navigation_active" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/groupChoosePhoto"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:gravity="center_vertical"
+                        android:text="▧     Выбрать фотографию"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="15sp" />
+
+                    <EditText
+                        android:id="@+id/groupDescriptionInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minLines="2"
+                        android:gravity="top"
+                        android:hint="Описание (необязательно)"
+                        android:inputType="textCapSentences|textMultiLine"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_hint"
+                        android:backgroundTint="@color/navigation_active" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/groupSettingsRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</androidx.constraintlayout.widget.ConstraintLayout>

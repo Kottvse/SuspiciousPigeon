@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кнопка переключения на запись видеокружка. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4,7 H14 C15.1,7 16,7.9 16,9 V15 C16,16.1 15.1,17 14,17 H4 C2.9,17 2,16.1 2,15 V9 C2,7.9 2.9,7 4,7 Z M16,10 L22,7 V17 L16,14 Z" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Диагональные углы обозначают расширение поля на весь экран. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,3h7v2H6.41L10,8.59 8.59,10 5,6.41V10H3zM21,3v7h-2V6.41L15.41,10 14,8.59 17.59,5H14V3zM3,21v-7h2v3.59L8.59,14 10,15.41 6.41,19H10v2zM21,21h-7v-2h3.59L14,15.41 15.41,14 19,17.59V14h2z" />
+</vector>

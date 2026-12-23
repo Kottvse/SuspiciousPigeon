@@ -20,6 +20,7 @@
         app:layout_constraintEnd_toEndOf="parent">
         <Button
             android:id="@+id/channelBack"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
@@ -67,6 +68,7 @@
         </LinearLayout>
         <Button
             android:id="@+id/channelMenu"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
@@ -106,6 +108,7 @@
             android:focusable="true" />
         <Button
             android:id="@+id/channelPinnedListButton"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:layout_marginEnd="6dp"
@@ -154,7 +157,8 @@
             android:textAllCaps="false" />
         <Button
             android:id="@+id/channelNotifications"
-            android:layout_width="52dp"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
             android:text=""

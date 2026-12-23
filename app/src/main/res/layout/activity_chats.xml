@@ -44,6 +44,7 @@
             android:textColorHint="@color/text_hint" />
         <Button
             android:id="@+id/chatsMenuButton"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
@@ -73,6 +74,7 @@
     </androidx.core.widget.NestedScrollView>
     <Button
         android:id="@+id/createChatButton"
+        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_margin="16dp"

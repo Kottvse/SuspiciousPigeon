@@ -17,6 +17,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.card.MaterialCardView
@@ -47,11 +49,7 @@ class ChannelActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_channel)
         // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.channelRoot)) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        findViewById<android.view.View>(R.id.channelRoot).applySystemAndImeInsets()
 
         channelTitle = intent.getStringExtra(EXTRA_TITLE) ?: channelTitle
         channelAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: channelAvatar
@@ -324,7 +322,7 @@ class ChannelActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Редактировать публикацию")
-            .setView(input)
+            .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Редактировать публикацию"))
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Сохранить") { _, _ ->
                 post.body = input.text.toString()
@@ -374,7 +372,7 @@ class ChannelActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Новая публикация")
-            .setView(input)
+            .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Новая публикация"))
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Опубликовать") { _, _ ->
                 val body = input.text.toString().trim()
@@ -387,35 +385,12 @@ class ChannelActivity : AppCompatActivity() {
             .show()
     }
 
-    // Карточка канала содержит описание, ссылку и действия управления подпиской.
+    // Открывает отдельный профиль владельца с управлением каналом.
     private fun showChannelInfo() {
-        val details = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(4))
-        }
-        details.addView(TextView(this).apply {
-            text = "Публичный канал · @${channelTitle.lowercase().replace(" ", "_")}"
-            setTextColor(getColor(R.color.navigation_active))
+        startActivity(Intent(this, ChannelProfileActivity::class.java).apply {
+            putExtra(ChannelProfileActivity.EXTRA_TITLE, channelTitle)
+            putExtra(ChannelProfileActivity.EXTRA_AVATAR, channelAvatar)
         })
-        details.addView(TextView(this).apply {
-            text = "Новости, объявления и важные события нашего сообщества."
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, dp(12), 0, dp(12))
-        })
-        details.addView(TextView(this).apply {
-            text = "Публикации · Медиа · Файлы · Ссылки · Голосовые"
-            setTextColor(getColor(R.color.text_secondary))
-        })
-        AlertDialog.Builder(this)
-            .setTitle(channelTitle)
-            .setView(details)
-            .setNeutralButton("Скопировать ссылку") { _, _ -> toast("Ссылка канала скопирована (демо)") }
-            .setNegativeButton("Закрыть", null)
-            .setPositiveButton(if (subscribed) "Отписаться" else "Подписаться") { _, _ ->
-                subscribed = !subscribed
-                updateSubscriptionButton()
-            }
-            .show()
     }
 
     // Единый вид счётчика с тематической иконкой внизу публикации.

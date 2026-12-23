@@ -16,6 +16,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.card.MaterialCardView
@@ -55,11 +57,7 @@ class WallActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_wall)
         // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        findViewById<android.view.View>(R.id.main).applySystemAndImeInsets()
 
         setupBottomNavigation()
         feed = findViewById(R.id.wallFeedContainer)
@@ -365,7 +363,7 @@ class WallActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Редактировать тред")
-            .setView(input)
+            .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Редактировать тред"))
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Сохранить") { _, _ ->
                 post.body = input.text.toString()
@@ -405,7 +403,7 @@ class WallActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle(if (kind == "Тред") "Новый тред" else "Пост в канале")
-            .setView(input)
+            .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Новая публикация"))
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Опубликовать") { _, _ ->
                 val body = input.text.toString().trim()

@@ -16,6 +16,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.card.MaterialCardView
 import com.kottvse.suspiciouspigeon.R
@@ -38,11 +40,7 @@ class ProfileActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_profile)
         // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        findViewById<android.view.View>(R.id.main).applySystemAndImeInsets()
         // Загружаем локальные изменения прототипа до привязки выбранного профиля.
         getSharedPreferences("profile", MODE_PRIVATE).also { preferences ->
             ownName = preferences.getString("name", ownName) ?: ownName
@@ -220,7 +218,7 @@ class ProfileActivity : AppCompatActivity() {
             hint = hintText
             setText(value)
             textSize = 14f
-            maxLines = if (multiline) 4 else 1
+            maxLines = if (multiline) 6 else 1
             if (multiline) minLines = 2
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply {
@@ -236,7 +234,7 @@ class ProfileActivity : AppCompatActivity() {
         val aboutInput = editor("О себе", ownAbout, multiline = true)
         content.addView(nameInput)
         content.addView(tagInput)
-        content.addView(aboutInput)
+        content.addView(FullscreenTextEditor.wrapWithExpandButton(this, aboutInput, "О себе"))
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL

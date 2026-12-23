@@ -32,8 +32,23 @@
             android:name=".chats.ChannelActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Профиль владельца и настройки канала. -->
+        <activity
+            android:name=".chats.ChannelProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".chats.ChatConversationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Информация, участники и управление беседой без нижней навигации. -->
+        <activity
+            android:name=".chats.GroupSettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Профиль собеседника в личном чате без нижней навигации. -->
+        <activity
+            android:name=".chats.PrivateChatProfileActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity

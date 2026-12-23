@@ -44,6 +44,7 @@
             android:focusable="true" />
         <Button
             android:id="@+id/wallHeaderAdd"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
@@ -56,6 +57,7 @@
             app:backgroundTint="@color/surface_secondary" />
         <Button
             android:id="@+id/wallNotifications"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
@@ -85,6 +87,7 @@
     </androidx.core.widget.NestedScrollView>
     <Button
         android:id="@+id/wallFloatingAdd"
+        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_margin="16dp"
