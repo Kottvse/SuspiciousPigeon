@@ -185,6 +185,14 @@ class RegisterActivity : AppCompatActivity() {
             Step.PROFILE -> "Данные профиля"
             Step.SECURITY -> "Защита аккаунта"
         }
+        findViewById<TextView>(R.id.registrationStepLabel).text =
+            "Шаг ${step.ordinal + 1} из ${Step.entries.size}"
+        findViewById<TextView>(R.id.registrationSubtitle).text = when (step) {
+            Step.ACCOUNT -> "Заполните основные данные. Это займёт меньше минуты."
+            Step.VERIFY_EMAIL -> "Подтвердите почту, чтобы защитить аккаунт."
+            Step.PROFILE -> "Расскажите немного о себе — это можно изменить позже."
+            Step.SECURITY -> "Последний шаг. Дополнительную защиту можно настроить позже."
+        }
         nextButton.text = when (step) {
             Step.ACCOUNT -> "Зарегистрироваться"
             Step.VERIFY_EMAIL -> "Подтвердить почту"
@@ -197,4 +205,3 @@ class RegisterActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
-

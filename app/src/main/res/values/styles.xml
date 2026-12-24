@@ -90,4 +90,62 @@
         <item name="android:textSize">14sp</item>
         <item name="android:minHeight">48dp</item>
     </style>
+
+    <!-- Чистовик настроек: спокойные секции, карточки и строки с понятными действиями. -->
+    <style name="PigeonSectionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingTop">18dp</item>
+        <item name="android:paddingEnd">22dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+        <item name="android:textColor">@color/text_hint</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="PigeonActionRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:drawablePadding">13dp</item>
+        <item name="android:drawableEnd">@drawable/ic_chevron_right_24</item>
+        <item name="android:drawableTint">@color/text_hint</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+    <style name="PigeonSwitchRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">58dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">12dp</item>
+    </style>
+
+    <style name="PigeonDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginStart">51dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:background">@color/divider</item>
+    </style>
+
+    <style name="PigeonInfoRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">50dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:drawablePadding">13dp</item>
+        <item name="android:drawableTint">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>

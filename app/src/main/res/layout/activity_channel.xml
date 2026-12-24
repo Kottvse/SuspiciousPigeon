@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -7,166 +6,226 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
+
     <LinearLayout
-        android:id="@+id/channelHeader"
-        android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:background="@color/block"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <Button
-            android:id="@+id/channelBack"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Назад к чатам"
-            app:icon="@drawable/ic_action_back"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-        <TextView
-            android:id="@+id/channelAvatar"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:gravity="center"
-            android:text="К"
-            android:textColor="@color/avatar_foreground"
-            android:background="@drawable/bg_avatar" />
-        <LinearLayout
-            android:id="@+id/channelInfoTarget"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:clickable="true"
-            android:focusable="true">
-            <TextView
-                android:id="@+id/channelTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Название канала"
-                android:textColor="@color/text_primary"
-                android:textStyle="bold"
-                android:textSize="16sp"
-                android:maxLines="1" />
-            <TextView
-                android:id="@+id/channelSubscribers"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="подписчики"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-        </LinearLayout>
-        <Button
-            android:id="@+id/channelMenu"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Действия канала"
-            app:icon="@drawable/ic_action_more"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-    </LinearLayout>
-    <!-- Плашка показывает текущий закреп, а кнопка справа открывает все закрепы. -->
-    <LinearLayout
-        android:id="@+id/channelPinnedBar"
+        android:id="@+id/channelTopStack"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@color/block"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/channelHeader"
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <TextView
-            android:id="@+id/channelPinned"
-            android:layout_width="0dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:id="@+id/channelHeader"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <Button
+                android:id="@+id/channelBack"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="Назад к чатам"
+                android:minWidth="0dp"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_back"
+                app:iconGravity="textStart"
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+
+            <LinearLayout
+                android:id="@+id/channelInfoTarget"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp">
+
+                <TextView
+                    android:id="@+id/channelAvatar"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:fontFamily="@font/inter_bold"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="ГН"
+                    android:textSize="15sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/channelTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/inter_semibold"
+                        android:maxLines="1"
+                        android:text="Название канала"
+                        android:textColor="@color/text_primary"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:id="@+id/channelSubscribers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="@font/inter"
+                        android:text="подписчики"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/channelMenu"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="Действия канала"
+                android:minWidth="0dp"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_more_24"
+                app:iconGravity="textStart"
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/channelPinnedBar"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingStart="14dp"
-            android:paddingEnd="8dp"
-            android:paddingVertical="10dp"
-            android:text="📌 Закреплённое сообщение"
-            android:textColor="@color/text_primary"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:clickable="true"
-            android:focusable="true" />
-        <Button
-            android:id="@+id/channelPinnedListButton"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="6dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="@string/pinned_messages"
-            app:icon="@drawable/ic_action_pinned_list"
-            app:iconTint="@color/text_primary"
-            app:iconSize="20dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_pin_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_pin_24"
+                app:tint="@color/navigation_active" />
+
+            <TextView
+                android:id="@+id/channelPinned"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:fontFamily="@font/inter"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="2"
+                android:text="Закреплённое сообщение"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/channelPinnedListButton"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/pinned_messages"
+                android:minWidth="0dp"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_pinned_list"
+                app:iconGravity="textStart"
+                app:iconSize="17dp"
+                app:iconTint="@color/text_secondary" />
+        </LinearLayout>
     </LinearLayout>
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/channelScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:clipToPadding="false"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/channelPinnedBar"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         app:layout_constraintBottom_toTopOf="@id/channelActions"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/channelTopStack">
+
         <LinearLayout
             android:id="@+id/channelPostList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="10dp" />
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="12dp" />
     </androidx.core.widget.NestedScrollView>
+
     <LinearLayout
         android:id="@+id/channelActions"
         android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:gravity="center"
+        android:layout_height="68dp"
+        android:background="@color/background"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:background="@color/block"
+        android:paddingStart="14dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
         <Button
             android:id="@+id/channelSubscribe"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
+            android:fontFamily="@font/inter_semibold"
             android:text="Подписаться"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:textColor="@color/on_accent"
+            android:textSize="14sp"
+            app:cornerRadius="24dp" />
+
         <Button
             android:id="@+id/channelNotifications"
             style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="Уведомления канала"
             android:minWidth="0dp"
             android:text=""
-            android:contentDescription="Уведомления канала"
+            app:backgroundTint="@color/input_surface"
             app:icon="@drawable/ic_action_bell"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
             app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
+            app:iconSize="21dp"
+            app:iconTint="@color/text_primary" />
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

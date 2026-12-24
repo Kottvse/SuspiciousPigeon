@@ -24,6 +24,8 @@ import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.chats.ChatConversationActivity
 import com.kottvse.suspiciouspigeon.chats.ChatsActivity
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
+import com.kottvse.suspiciouspigeon.ui.PigeonWeight
+import com.kottvse.suspiciouspigeon.ui.setPigeonFont
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 // Личный профиль с тестовыми данными, вкладками публикаций и быстрыми действиями.
@@ -66,6 +68,7 @@ class ProfileActivity : AppCompatActivity() {
             updateTabs()
             renderProfileContent()
         }
+        updateTabs()
     }
 
     // Когда профиль открыт из стены, отображаем выбранного автора и скрываем редактирование.
@@ -78,7 +81,7 @@ class ProfileActivity : AppCompatActivity() {
         val shownName = if (isOwn) ownName else targetName.orEmpty()
         findViewById<TextView>(R.id.profileName).text = shownName
         findViewById<TextView>(R.id.profileTag).text =
-            (if (isOwn) ownTag else intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user") + " · 🐦"
+            if (isOwn) ownTag else intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user"
         findViewById<TextView>(R.id.profileAvatar).text =
             if (isOwn) "АВ" else intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1)
         findViewById<TextView>(R.id.profileAbout).text =
@@ -135,12 +138,16 @@ class ProfileActivity : AppCompatActivity() {
 
     // Вкладки меняют локальное наполнение профиля без backend.
     private fun updateTabs() {
-        findViewById<TextView>(R.id.profilePostsTab).setTextColor(
-            getColor(if (showingMedia) R.color.navigation_inactive else R.color.navigation_active)
-        )
-        findViewById<TextView>(R.id.profileMediaTab).setTextColor(
-            getColor(if (showingMedia) R.color.navigation_active else R.color.navigation_inactive)
-        )
+        findViewById<TextView>(R.id.profilePostsTab).apply {
+            setBackgroundResource(if (showingMedia) 0 else R.drawable.bg_chip_selected)
+            setTextColor(getColor(if (showingMedia) R.color.text_secondary else R.color.on_contrast))
+            setPigeonFont(if (showingMedia) PigeonWeight.MEDIUM else PigeonWeight.SEMIBOLD)
+        }
+        findViewById<TextView>(R.id.profileMediaTab).apply {
+            setBackgroundResource(if (showingMedia) R.drawable.bg_chip_selected else 0)
+            setTextColor(getColor(if (showingMedia) R.color.on_contrast else R.color.text_secondary))
+            setPigeonFont(if (showingMedia) PigeonWeight.SEMIBOLD else PigeonWeight.MEDIUM)
+        }
     }
 
     private fun renderProfileContent() {
@@ -161,9 +168,10 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun createContentCard(text: String, footerText: String): View {
         val card = MaterialCardView(this).apply {
-            radius = dp(14).toFloat()
+            radius = dp(20).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(getColor(R.color.block))
+            strokeWidth = 0
+            setCardBackgroundColor(getColor(R.color.input_surface))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -171,16 +179,20 @@ class ProfileActivity : AppCompatActivity() {
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(12))
+            setPadding(dp(16), dp(15), dp(16), dp(13))
         }
         content.addView(TextView(this).apply {
             this.text = text
             setTextColor(getColor(R.color.text_primary))
             textSize = 15f
+            setPigeonFont(PigeonWeight.REGULAR)
+            setLineSpacing(dp(2).toFloat(), 1f)
         })
         content.addView(TextView(this).apply {
             this.text = footerText
-            setTextColor(getColor(R.color.navigation_active))
+            setTextColor(getColor(R.color.accent_soft_text))
+            setPigeonFont(PigeonWeight.MEDIUM)
+            textSize = 13f
             setPadding(0, dp(12), 0, 0)
         })
         card.addView(content)
@@ -262,7 +274,7 @@ class ProfileActivity : AppCompatActivity() {
                         .putString("about", ownAbout)
                         .apply()
                     findViewById<TextView>(R.id.profileName).text = ownName
-                    findViewById<TextView>(R.id.profileTag).text = "$ownTag · 🐦"
+                    findViewById<TextView>(R.id.profileTag).text = ownTag
                     findViewById<TextView>(R.id.profileAbout).text = ownAbout
                     renderProfileContent()
                     dialog.dismiss()
@@ -299,4 +311,3 @@ class ProfileActivity : AppCompatActivity() {
         const val EXTRA_PROFILE_AVATAR = "profile_avatar"
     }
 }
-

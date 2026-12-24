@@ -1,9 +1,12 @@
 package com.kottvse.suspiciouspigeon
 
 import android.app.Application
+import android.app.Activity
 import android.content.Context
+import android.os.Bundle
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import com.kottvse.suspiciouspigeon.data.ChatStore
 
 // Загружает сохранённый режим до создания экранов, чтобы тема сразу совпадала везде.
 class SuspiciousPigeonApplication : Application() {
@@ -11,6 +14,21 @@ class SuspiciousPigeonApplication : Application() {
         super.onCreate()
         applySavedTheme(this)
         applySavedLanguage(this)
+        ChatStore.init(this)
+        // На Android 13+ системная локаль приложения применяется надёжнее,
+        // когда вызов происходит перед onCreate первой Activity.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+                applySavedLanguage(activity)
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
     }
 
     companion object {

@@ -20,4 +20,33 @@
     <color name="avatar_background">#FFFFD4B5</color>
     <color name="avatar_outline">#FFE56A18</color>
     <color name="avatar_foreground">#FF713000</color>
+    <!-- Дополнительные поверхности чистовика: их используют чаты, настройки и профиль. -->
+    <color name="input_surface">#FFF3F3F3</color>
+    <color name="divider">#FFE6E6E6</color>
+    <color name="contrast_surface">#FF2F2F31</color>
+    <color name="on_contrast">#FFFFFFFF</color>
+    <color name="accent_soft">#FFFFE9DB</color>
+    <color name="accent_soft_text">#FFD94E00</color>
+    <color name="bubble_outgoing">#FFFF6600</color>
+    <color name="bubble_outgoing_text">#FF261500</color>
+    <color name="bubble_outgoing_muted">#FF6D2C00</color>
+    <color name="bubble_incoming">#FFF0F0F0</color>
+    <color name="bubble_quote_outgoing">#26FFFFFF</color>
+    <color name="bubble_quote_incoming">#FFE1E1E1</color>
+    <color name="switch_track_on">#FF333333</color>
+    <color name="switch_track_off">#FFD8D8D8</color>
+    <color name="switch_thumb_on">#FFFFFFFF</color>
+    <color name="switch_thumb_off">#FFFFFFFF</color>
+    <color name="avatar_0_bg">#FFFBE3D5</color>
+    <color name="avatar_0_fg">#FFB54708</color>
+    <color name="avatar_1_bg">#FFE4EDFF</color>
+    <color name="avatar_1_fg">#FF3156A3</color>
+    <color name="avatar_2_bg">#FFE7F4EA</color>
+    <color name="avatar_2_fg">#FF276749</color>
+    <color name="avatar_3_bg">#FFF1E8FF</color>
+    <color name="avatar_3_fg">#FF6941A5</color>
+    <color name="avatar_4_bg">#FFFFE8EE</color>
+    <color name="avatar_4_fg">#FFAD365D</color>
+    <color name="avatar_5_bg">#FFFFF2CC</color>
+    <color name="avatar_5_fg">#FF8A5A00</color>
 </resources>

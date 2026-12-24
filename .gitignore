@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+.idea/
+.kotlin/
+**/build/
+# Не коммитим ключи подписи и локальные keystore
+*.jks
+*.keystore

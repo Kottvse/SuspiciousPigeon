@@ -32,6 +32,19 @@ class SettingsActivity : AppCompatActivity() {
         setupActions()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val preferences = getSharedPreferences("profile", MODE_PRIVATE)
+        val name = preferences.getString("name", "Александр Воронов") ?: "Александр Воронов"
+        val tag = preferences.getString("tag", "@voronov") ?: "@voronov"
+        findViewById<TextView>(R.id.settingsAccountName).text = name
+        findViewById<TextView>(R.id.settingsAccountTag).text = tag
+        findViewById<TextView>(R.id.settingsAccountAvatar).text = name
+            .split(" ").filter { it.isNotBlank() }.take(2)
+            .mapNotNull { it.firstOrNull()?.uppercaseChar()?.toString() }
+            .joinToString("").ifEmpty { "Я" }
+    }
+
     // Нижняя навигация открывает только уже существующие основные экраны.
     private fun setupBottomNavigation() {
         val destinations = listOf(
@@ -113,7 +126,7 @@ class SettingsActivity : AppCompatActivity() {
             showInfo("Помощь", "Опишите вопрос команде поддержки. В прототипе отправка обращения не подключена.")
         }
         findViewById<TextView>(R.id.settingAbout).setOnClickListener {
-            showInfo("Suspicious Pigeon", "Версия 1.0 · кликабельный прототип мессенджера.")
+            showInfo("Suspicious Pigeon", "Версия 2.0 · локальные переписки, голосовые сообщения и вложения.")
         }
         findViewById<android.widget.Button>(R.id.settingsLogout).setOnClickListener {
             AlertDialog.Builder(this)
@@ -140,4 +153,3 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 }
-

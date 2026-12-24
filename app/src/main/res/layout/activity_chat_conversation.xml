@@ -1,525 +1,686 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/chatConversationRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background">
+    android:background="@color/background"
+    tools:context=".chats.ChatConversationActivity">
+
     <LinearLayout
-        android:id="@+id/conversationHeader"
-        android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:background="@color/block"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <Button
-            android:id="@+id/conversationBack"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Назад к чатам"
-            app:icon="@drawable/ic_action_back"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-        <TextView
-            android:id="@+id/conversationAvatar"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:gravity="center"
-            android:text="Ч"
-            android:textColor="@color/avatar_foreground"
-            android:background="@drawable/bg_avatar" />
-        <LinearLayout
-            android:id="@+id/conversationProfileTarget"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingStart="10dp"
-            android:clickable="true"
-            android:focusable="true">
-            <TextView
-                android:id="@+id/conversationTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Имя чата"
-                android:textColor="@color/text_primary"
-                android:textStyle="bold"
-                android:textSize="16sp"
-                android:maxLines="1" />
-            <TextView
-                android:id="@+id/conversationSubtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="был(а) недавно"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-        </LinearLayout>
-        <Button
-            android:id="@+id/conversationCall"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Позвонить"
-            app:icon="@drawable/ic_action_call"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-        <Button
-            android:id="@+id/conversationMenu"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Действия чата"
-            app:icon="@drawable/ic_action_more"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-    </LinearLayout>
-    <!-- Плашка переключает закрепы, кнопка справа открывает общий список. -->
-    <LinearLayout
-        android:id="@+id/conversationPinnedBar"
+        android:id="@+id/conversationTopStack"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@color/surface_secondary"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/conversationHeader"
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <TextView
-            android:id="@+id/conversationPinned"
-            android:layout_width="0dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:id="@+id/conversationHeader"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <Button
+                android:id="@+id/conversationBack"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="Назад"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_back"
+                app:iconGravity="textStart"
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+
+            <LinearLayout
+                android:id="@+id/conversationProfileTarget"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp">
+
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp">
+
+                    <TextView
+                        android:id="@+id/conversationAvatar"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_avatar_soft"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="МЛ"
+                        android:textColor="@color/avatar_0_fg"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:id="@+id/conversationPresenceDot"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_online_dot" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/conversationTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/inter_semibold"
+                        android:maxLines="1"
+                        android:text="Мария Лебедева"
+                        android:textColor="@color/text_primary"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:id="@+id/conversationSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/inter"
+                        android:maxLines="1"
+                        android:text="был(а) недавно"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/conversationCall"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="Позвонить"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_call"
+                app:iconGravity="textStart"
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+
+            <Button
+                android:id="@+id/conversationMenu"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="Меню чата"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_more_24"
+                app:iconGravity="textStart"
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/conversationPinnedBar"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingStart="16dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="9dp"
-            android:paddingBottom="9dp"
-            android:textColor="@color/text_primary"
-            android:textSize="13sp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:clickable="true"
-            android:focusable="true" />
-        <Button
-            android:id="@+id/conversationPinnedListButton"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="6dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="@string/pinned_messages"
-            app:icon="@drawable/ic_action_pinned_list"
-            app:iconTint="@color/text_primary"
-            app:iconSize="20dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/block" />
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_pin_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_pin_24"
+                app:tint="@color/navigation_active" />
+
+            <TextView
+                android:id="@+id/conversationPinned"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/inter"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="2"
+                android:text="Закреплённое сообщение"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <Button
+                android:id="@+id/conversationPinnedListButton"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="Все закреплённые сообщения"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_pinned_list"
+                app:iconGravity="textStart"
+                app:iconSize="17dp"
+                app:iconTint="@color/text_secondary" />
+        </LinearLayout>
     </LinearLayout>
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/conversationScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:clipToPadding="false"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/conversationPinnedBar"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         app:layout_constraintBottom_toTopOf="@id/messageComposer"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/conversationTopStack">
+
         <LinearLayout
             android:id="@+id/messageList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="bottom"
             android:orientation="vertical"
-            android:padding="12dp" />
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp" />
     </androidx.core.widget.NestedScrollView>
-    <!-- Контекст ответа располагается над строкой ввода в виде компактной цитаты. -->
+
     <LinearLayout
         android:id="@+id/messageComposer"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:background="@color/background"
         android:orientation="vertical"
-        android:paddingHorizontal="8dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="8dp"
-        android:background="@color/block"
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <!-- Медиапанель собрана по образцу Telegram: категории, поиск, сетка и нижний переключатель. -->
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <!-- Панель эмодзи, стикеров и GIF; код переносит её под строку ввода. -->
         <LinearLayout
             android:id="@+id/emojiStickerPanel"
             android:layout_width="match_parent"
-            android:layout_height="360dp"
+            android:layout_height="352dp"
+            android:background="@color/background"
             android:orientation="vertical"
-            android:visibility="gone"
-            android:background="@color/block">
-            <!-- Горизонтальные категории остаются над сеткой и не прокручиваются вместе с ней. -->
+            android:visibility="gone">
+
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="42dp"
-                android:scrollbars="none"
-                android:fillViewport="true">
+                android:fillViewport="true"
+                android:scrollbars="none">
+
                 <LinearLayout
                     android:id="@+id/pickerCategories"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="8dp" />
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp" />
             </HorizontalScrollView>
+
             <EditText
                 android:id="@+id/pickerSearchInput"
                 android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:layout_marginHorizontal="12dp"
-                android:layout_marginVertical="4dp"
-                android:background="@drawable/bg_picker_search"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="8dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_search_pill"
+                android:backgroundTint="@null"
+                android:fontFamily="@font/inter"
                 android:hint="Поиск"
                 android:inputType="text"
-                android:paddingHorizontal="14dp"
+                android:paddingStart="18dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="0dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_hint"
                 android:textSize="14sp" />
+
             <FrameLayout
                 android:id="@+id/pickerContent"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
-            <!-- Нижний переключатель закреплён отдельно от прокручиваемой сетки. -->
+
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="52dp"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="8dp">
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
                 <TextView
                     android:id="@+id/pickerEmojiTab"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_medium"
                     android:gravity="center"
                     android:minWidth="90dp"
-                    android:paddingHorizontal="14dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="Эмодзи"
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
-                    android:clickable="true"
-                    android:focusable="true" />
+                    android:textSize="14sp" />
+
                 <TextView
                     android:id="@+id/pickerGifTab"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_medium"
                     android:gravity="center"
                     android:minWidth="70dp"
-                    android:paddingHorizontal="14dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="GIF"
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
-                    android:clickable="true"
-                    android:focusable="true" />
+                    android:textSize="14sp" />
+
                 <TextView
                     android:id="@+id/pickerStickersTab"
                     android:layout_width="wrap_content"
                     android:layout_height="38dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/inter_medium"
                     android:gravity="center"
                     android:minWidth="90dp"
-                    android:paddingHorizontal="14dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:text="Стикеры"
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
-                    android:clickable="true"
-                    android:focusable="true" />
+                    android:textSize="14sp" />
+
                 <TextView
                     android:id="@+id/pickerCloseButton"
                     android:layout_width="42dp"
                     android:layout_height="42dp"
+                    android:layout_marginStart="4dp"
+                    android:clickable="true"
+                    android:contentDescription="Закрыть панель"
+                    android:focusable="true"
                     android:gravity="center"
                     android:text="×"
                     android:textColor="@color/text_secondary"
-                    android:textSize="28sp"
-                    android:contentDescription="Закрыть панель"
-                    android:clickable="true"
-                    android:focusable="true" />
+                    android:textSize="28sp" />
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Компактная цитата над строкой ввода. -->
         <LinearLayout
             android:id="@+id/replyPreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:visibility="gone"
-            android:orientation="horizontal"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_pin_bar"
             android:gravity="center_vertical"
-            android:layout_marginBottom="4dp"
+            android:orientation="horizontal"
             android:paddingStart="10dp"
-            android:paddingEnd="4dp"
             android:paddingTop="6dp"
+            android:paddingEnd="4dp"
             android:paddingBottom="6dp"
-            android:background="@color/surface_secondary">
+            android:visibility="gone">
+
             <View
                 android:layout_width="3dp"
-                android:layout_height="match_parent"
+                android:layout_height="34dp"
                 android:background="@color/navigation_active" />
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingStart="8dp">
+                android:paddingStart="9dp">
+
                 <TextView
                     android:id="@+id/replyPreviewSender"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter_semibold"
+                    android:maxLines="1"
                     android:textColor="@color/navigation_active"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:maxLines="1" />
+                    android:textSize="12sp" />
+
                 <TextView
                     android:id="@+id/replyPreviewText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter"
                     android:maxLines="1"
-                    android:ellipsize="end" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
             </LinearLayout>
+
             <Button
                 android:id="@+id/replyPreviewCancel"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:contentDescription="Отменить ответ"
                 android:minWidth="0dp"
                 android:text="×"
-                android:textSize="20sp"
                 android:textColor="@color/text_secondary"
-                android:backgroundTint="@color/surface_secondary"
-                android:contentDescription="Отменить ответ" />
+                android:textSize="20sp"
+                app:backgroundTint="@color/input_surface" />
         </LinearLayout>
-        <!-- Запись голосового прототипа показывает таймер, отмену и блокировку удержания. -->
+
+        <!-- Живая запись голоса: таймер, растущая дорожка и понятные действия. -->
         <LinearLayout
             android:id="@+id/voiceRecordingBar"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone"
-            android:paddingHorizontal="8dp">
-            <TextView
-                android:id="@+id/voiceRecordingTimer"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_recording_bar"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
                 android:gravity="center_vertical"
-                android:text="● 00:00,0"
-                android:textColor="@color/error"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/voiceRecordingDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_unread_badge" />
+
+                <TextView
+                    android:id="@+id/voiceRecordingTimer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/inter_semibold"
+                    android:gravity="center_vertical"
+                    android:minWidth="48dp"
+                    android:text="00:00"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <com.kottvse.suspiciouspigeon.ui.VoiceWaveformView
+                    android:id="@+id/voiceRecordingWave"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/voiceRecordingCancel"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:clickable="true"
+                    android:contentDescription="Отменить запись"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="×"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="24sp" />
+
+                <TextView
+                    android:id="@+id/voiceRecordingLock"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:clickable="true"
+                    android:contentDescription="Зафиксировать запись"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="🔒"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/voiceRecordingSend"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_voice_play"
+                    android:clickable="true"
+                    android:contentDescription="Отправить запись"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="➤"
+                    android:textColor="@color/on_accent"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/voiceRecordingHint"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="← Влево — отмена"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:fontFamily="@font/inter"
+                android:gravity="center_vertical"
+                android:text="Удерживайте, чтобы записать · отпустите — отправить"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:paddingHorizontal="8dp" />
-            <TextView
-                android:id="@+id/voiceRecordingCancel"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:gravity="center"
-                android:text="×"
-                android:textColor="@color/text_primary"
-                android:textSize="24sp"
-                android:contentDescription="Отменить запись" />
-            <TextView
-                android:id="@+id/voiceRecordingLock"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:gravity="center"
-                android:text="🔒"
-                android:textSize="20sp"
-                android:contentDescription="Зафиксировать запись" />
-            <TextView
-                android:id="@+id/voiceRecordingSend"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:gravity="center"
-                android:text="➤"
-                android:textColor="@color/navigation_active"
-                android:textSize="20sp"
-                android:visibility="gone"
-                android:contentDescription="Отправить запись" />
+                android:textSize="11sp" />
         </LinearLayout>
-        <!-- Основная строка остаётся горизонтальной при вертикальном контейнере. -->
+
         <LinearLayout
+            android:id="@+id/composerRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
+            android:gravity="bottom"
             android:orientation="horizontal">
+
             <Button
-                android:id="@+id/messageSticker"
+                android:id="@+id/messageAttach"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:minWidth="0dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="Прикрепить файл"
                 android:text=""
-                android:contentDescription="Эмодзи и стикеры"
-                app:icon="@drawable/ic_action_smile"
-                app:iconTint="@color/text_primary"
-                app:iconSize="22dp"
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_attach"
                 app:iconGravity="textStart"
-                app:backgroundTint="@color/surface_secondary" />
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+
             <EditText
                 android:id="@+id/messageInput"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
+                android:background="@drawable/bg_input_pill"
+                android:backgroundTint="@null"
+                android:fontFamily="@font/inter"
+                android:gravity="center_vertical|start"
                 android:hint="Сообщение"
                 android:inputType="textCapSentences|textMultiLine"
                 android:maxLines="6"
-                android:paddingHorizontal="10dp"
+                android:minHeight="46dp"
+                android:paddingStart="16dp"
+                android:paddingTop="11dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="11dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_hint"
-                android:backgroundTint="@color/text_input" />
+                android:textSize="15sp" />
+
             <Button
                 android:id="@+id/messageExpand"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:minWidth="0dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="2dp"
+                android:contentDescription="Развернуть поле ввода"
                 android:text=""
                 android:visibility="gone"
-                android:contentDescription="Развернуть поле ввода"
+                app:backgroundTint="@color/input_surface"
                 app:icon="@drawable/ic_action_expand"
-                app:iconTint="@color/text_primary"
-                app:iconSize="20dp"
                 app:iconGravity="textStart"
-                app:backgroundTint="@color/surface_secondary" />
+                app:iconSize="18dp"
+                app:iconTint="@color/text_primary" />
+
             <Button
-                android:id="@+id/messageAttach"
+                android:id="@+id/messageSticker"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:minWidth="0dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="Эмодзи и стикеры"
                 android:text=""
-                android:contentDescription="Прикрепить файл"
-                app:icon="@drawable/ic_action_attach"
-                app:iconTint="@color/text_primary"
-                app:iconSize="22dp"
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_action_smile"
                 app:iconGravity="textStart"
-                app:backgroundTint="@color/surface_secondary" />
+                app:iconSize="21dp"
+                app:iconTint="@color/text_primary" />
+
             <Button
                 android:id="@+id/messageVoice"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:minWidth="0dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="Удерживайте для записи голосового"
                 android:text=""
-                android:contentDescription="Голосовое сообщение"
+                app:backgroundTint="@color/navigation_active"
                 app:icon="@drawable/ic_action_mic"
-                app:iconTint="@color/text_primary"
-                app:iconSize="22dp"
                 app:iconGravity="textStart"
-                app:backgroundTint="@color/surface_secondary" />
+                app:iconSize="21dp"
+                app:iconTint="@color/on_accent" />
+
             <Button
                 android:id="@+id/messageSend"
                 style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:minWidth="0dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="Отправить сообщение"
                 android:text=""
                 android:visibility="gone"
-                android:contentDescription="Отправить сообщение"
+                app:backgroundTint="@color/navigation_active"
                 app:icon="@drawable/ic_action_send"
-                app:iconTint="@color/on_accent"
-                app:iconSize="22dp"
-                app:iconGravity="textStart" />
+                app:iconGravity="textStart"
+                app:iconSize="20dp"
+                app:iconTint="@color/on_accent" />
         </LinearLayout>
     </LinearLayout>
-    <!-- Демонстрационный экран круглого видеосообщения; камера в прототипе не запускается. -->
+
+    <!-- Полноэкранный предпросмотр видеокружка (камера в этой сборке не используется). -->
     <FrameLayout
         android:id="@+id/videoNoteRecordingOverlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:background="#D91C1C1E"
         android:visibility="gone"
-        android:background="#CC07111B"
-        app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toTopOf="parent">
+
         <TextView
             android:id="@+id/videoNotePreview"
             android:layout_width="280dp"
             android:layout_height="280dp"
             android:layout_gravity="center"
+            android:background="@drawable/bg_recording_preview"
             android:gravity="center"
             android:text="Я"
             android:textColor="@color/text_primary"
-            android:textSize="64sp"
-            android:background="@drawable/bg_recording_preview" />
+            android:textSize="64sp" />
+
         <TextView
             android:id="@+id/videoNoteRecordingTimer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="112dp"
-            android:text="● 00:00,0"
+            android:fontFamily="@font/inter_semibold"
+            android:text="00:00"
             android:textColor="@color/white"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="18sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:layout_gravity="bottom"
+            android:layout_marginBottom="28dp"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:layout_marginBottom="28dp">
+            android:orientation="horizontal">
+
             <TextView
                 android:id="@+id/videoNoteCancel"
                 android:layout_width="54dp"
                 android:layout_height="54dp"
+                android:contentDescription="Отменить кружок"
                 android:gravity="center"
                 android:text="×"
                 android:textColor="@color/white"
-                android:textSize="30sp"
-                android:contentDescription="Отменить кружок" />
+                android:textSize="30sp" />
+
             <TextView
                 android:id="@+id/videoNoteLock"
                 android:layout_width="54dp"
                 android:layout_height="54dp"
+                android:contentDescription="Зафиксировать запись"
                 android:gravity="center"
                 android:text="🔒"
-                android:textSize="22sp"
-                android:contentDescription="Зафиксировать запись" />
+                android:textSize="22sp" />
+
             <TextView
                 android:id="@+id/videoNoteSend"
                 android:layout_width="54dp"
                 android:layout_height="54dp"
+                android:contentDescription="Отправить кружок"
                 android:gravity="center"
                 android:text="➤"
                 android:textColor="@color/navigation_active"
                 android:textSize="24sp"
-                android:visibility="gone"
-                android:contentDescription="Отправить кружок" />
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

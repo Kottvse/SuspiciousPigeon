@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Экран использует общие цвета, размеры и состояния дизайн-системы. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,91 +8,141 @@
     android:layout_height="match_parent"
     android:background="@color/background"
     tools:context=".chats.ChatsActivity">
+
     <LinearLayout
         android:id="@+id/chatsHeader"
         android:layout_width="0dp"
-        android:layout_height="64dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:background="@color/block"
-        app:layout_constraintTop_toTopOf="parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-        <TextView
-            android:id="@+id/chatsLogo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="SP"
-            android:textColor="@color/text_primary"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:paddingEnd="12dp"
-            android:contentDescription="Suspicious Pigeon" />
-        <EditText
-            android:id="@+id/chatSearch"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:hint="Поиск"
-            android:singleLine="true"
-            android:inputType="text"
-            android:paddingHorizontal="12dp"
-            android:backgroundTint="@color/text_input"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_hint" />
-        <Button
-            android:id="@+id/chatsMenuButton"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter"
+                android:text="@string/nav_chats"
+                android:textColor="@color/text_primary"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/chatsMenuButton"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="Меню чатов"
+                android:text=""
+                app:backgroundTint="@color/input_surface"
+                app:icon="@drawable/ic_more_24"
+                app:iconGravity="textStart"
+                app:iconSize="22dp"
+                app:iconTint="@color/text_primary" />
+
+            <Button
+                android:id="@+id/createChatButton"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="Создать беседу или канал"
+                android:text=""
+                app:backgroundTint="@color/navigation_active"
+                app:icon="@drawable/ic_action_add"
+                app:iconGravity="textStart"
+                app:iconSize="23dp"
+                app:iconTint="@color/on_accent" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Меню чатов"
-            app:icon="@drawable/ic_action_more"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_search_pill">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center_vertical|start"
+                android:layout_marginStart="16dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_search_24"
+                app:tint="@color/text_hint" />
+
+            <EditText
+                android:id="@+id/chatSearch"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@null"
+                android:fontFamily="@font/inter"
+                android:hint="Поиск по чатам и сообщениям"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingStart="44dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="0dp"
+                android:singleLine="true"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
+                android:textSize="15sp" />
+        </FrameLayout>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="6dp"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/chatsFilterRow"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="8dp" />
+        </HorizontalScrollView>
     </LinearLayout>
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/chatsScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
+        android:clipToPadding="false"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/chatsHeader"
+        android:overScrollMode="never"
         app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintTop_toBottomOf="@id/chatsHeader">
+
         <LinearLayout
             android:id="@+id/chatsList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingVertical="4dp" />
+            android:paddingBottom="12dp" />
     </androidx.core.widget.NestedScrollView>
-    <Button
-        android:id="@+id/createChatButton"
-        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_margin="16dp"
-        android:minWidth="0dp"
-        android:text=""
-        android:elevation="0dp"
-        android:contentDescription="Создать беседу или канал"
-        app:icon="@drawable/ic_action_add"
-        app:iconTint="@color/on_accent"
-        app:iconSize="26dp"
-        app:iconGravity="textStart"
-        app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
-        app:layout_constraintEnd_toEndOf="parent" />
+
     <include
         android:id="@+id/bottomNavigation"
-        layout="@layout/bottom_navigation"
+        layout="@layout/bottom_navigation_clean"
         android:layout_width="0dp"
         android:layout_height="80dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>
