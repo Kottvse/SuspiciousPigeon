@@ -109,7 +109,7 @@ object InlineCommentsView {
                 gravity = Gravity.TOP
                 setPadding(if (isReply) dp(activity, 22) else 0, dp(activity, 5), 0, dp(activity, 5))
             }
-            row.addView(TextView(activity).apply {
+            val avatar = TextView(activity).apply {
                 text = comment.author.split(" ").take(2).joinToString("") { it.take(1) }
                 gravity = Gravity.CENTER
                 textSize = 10f
@@ -129,8 +129,13 @@ object InlineCommentsView {
                     shape = GradientDrawable.OVAL
                     setColor(avatarColors[avatarIndex])
                 }
+                contentDescription = "Профиль: ${comment.author}"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { CommentProfileNavigation.open(activity, comment.author) }
                 layoutParams = LinearLayout.LayoutParams(dp(activity, if (isReply) 25 else 30), dp(activity, if (isReply) 25 else 30))
-            })
+            }
+            row.addView(avatar)
             val details = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(activity, 8), 0, 0, 0)
@@ -141,6 +146,9 @@ object InlineCommentsView {
                 textSize = 12f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(activity.getColor(R.color.text_primary))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { CommentProfileNavigation.open(activity, comment.author) }
             })
             if (isReply && comment.replyToAuthor != null) {
                 details.addView(TextView(activity).apply {

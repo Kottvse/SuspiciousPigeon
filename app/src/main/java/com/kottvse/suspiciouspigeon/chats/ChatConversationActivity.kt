@@ -69,6 +69,7 @@ class ChatConversationActivity : AppCompatActivity() {
     private var pendingHold: Runnable? = null
     private var currentPickerPage = PickerPage.EMOJI
     private var currentEmojiCategory = "all"
+    private var currentStickerPack = "Le Fantasque"
     private var pendingAttachmentMimeType: String? = null
     private enum class PickerPage { EMOJI, STICKERS, GIF }
     private var replyingToMessage: DemoMessage? = null
@@ -147,7 +148,6 @@ class ChatConversationActivity : AppCompatActivity() {
         pickerCategories = findViewById(R.id.pickerCategories)
         findViewById<TextView>(R.id.pickerEmojiTab).setOnClickListener { showPickerPage(PickerPage.EMOJI) }
         findViewById<TextView>(R.id.pickerStickersTab).setOnClickListener { showPickerPage(PickerPage.STICKERS) }
-        findViewById<TextView>(R.id.pickerGifTab).setOnClickListener { showPickerPage(PickerPage.GIF) }
         findViewById<TextView>(R.id.pickerCloseButton).setOnClickListener { showKeyboard() }
         buildPickerCategories()
         pickerSearchInput.addTextChangedListener(object : TextWatcher {
@@ -382,7 +382,7 @@ class ChatConversationActivity : AppCompatActivity() {
                     }
                 })
                 else -> content.addView(TextView(this).apply {
-                    text = message.body
+                    text = formatCustomEmojiText(message.body, dp(30))
                     textSize = 16f
                     setTextColor(getColor(R.color.text_primary))
                 })
@@ -633,7 +633,7 @@ class ChatConversationActivity : AppCompatActivity() {
             startActivity(Intent.createChooser(sendIntent, "Переслать сообщение"))
         }
         if (message.mediaKind == "sticker") {
-            action("Открыть набор Le Fantasque", "▦") {
+            action("Открыть набор стикеров", "▦") {
                 dialog.dismiss()
                 (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
                     .hideSoftInputFromWindow(messageInput.windowToken, 0)
@@ -707,7 +707,7 @@ class ChatConversationActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = "Le Fantasque"
+            text = stickerPackTitle(selected.mediaSource ?: "")
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(getColor(R.color.text_primary))
@@ -723,8 +723,7 @@ class ChatConversationActivity : AppCompatActivity() {
         sheet.addView(header)
 
         val grid = android.widget.GridLayout(this).apply { columnCount = 3 }
-        (1..9).forEach { index ->
-            val assetPath = "stickers/$index.gif"
+        packAssets(stickerPackFor(selected.mediaSource ?: "")).forEach { assetPath ->
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -759,7 +758,7 @@ class ChatConversationActivity : AppCompatActivity() {
             popup.menu.add("Поделиться набором").setOnMenuItemClickListener {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Набор стикеров Le Fantasque")
+                    putExtra(Intent.EXTRA_TEXT, "Набор стикеров " + stickerPackTitle(selected.mediaSource ?: ""))
                 }
                 startActivity(Intent.createChooser(share, "Поделиться набором"))
                 true
@@ -953,7 +952,6 @@ class ChatConversationActivity : AppCompatActivity() {
         pickerSearchInput.setText("")
         val tabs = listOf(
             R.id.pickerEmojiTab to PickerPage.EMOJI,
-            R.id.pickerGifTab to PickerPage.GIF,
             R.id.pickerStickersTab to PickerPage.STICKERS
         )
         tabs.forEach { (id, tabPage) ->
@@ -967,6 +965,8 @@ class ChatConversationActivity : AppCompatActivity() {
                 }
             }
         }
+        pickerSearchInput.visibility = if (page == PickerPage.STICKERS) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.pickerDivider).visibility = if (page == PickerPage.STICKERS) View.VISIBLE else View.GONE
         pickerSearchInput.hint = when (page) {
             PickerPage.EMOJI -> "Поиск эмодзи"
             PickerPage.GIF -> "Поиск GIF"
@@ -989,33 +989,47 @@ class ChatConversationActivity : AppCompatActivity() {
     private fun buildPickerCategories() {
         pickerCategories.removeAllViews()
         val categories = when (currentPickerPage) {
-            PickerPage.EMOJI -> listOf("◷" to "all", "☺" to "faces", "🐱" to "animals", "🍎" to "food", "⚽" to "activities", "♡" to "symbols")
+            PickerPage.EMOJI -> listOf("◷" to "all", "☺" to "faces", "🐱" to "animals", "🍎" to "food", "⚽" to "activities", "♡" to "symbols", "👨‍💻" to "developer_emoji_png", "⛏️" to "font_minecraft_png")
             PickerPage.GIF -> listOf("◷" to "recent", "＋" to "add")
-            PickerPage.STICKERS -> listOf("◷" to "recent", "🐦" to "Le Fantasque")
+            PickerPage.STICKERS -> listOf("🐦" to "Le Fantasque", "🧙" to "gnomes_vk", "🚂" to "hsr_mem_vk", "🌲" to "stan_gravityfalls")
         }
         categories.forEach { (label, category) ->
-            pickerCategories.addView(TextView(this).apply {
-                text = label
-                textSize = 21f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(if (currentEmojiCategory == category) R.color.navigation_active else R.color.text_secondary))
-                minWidth = dp(42)
-                setOnClickListener {
-                    if (currentPickerPage == PickerPage.EMOJI) {
-                        currentEmojiCategory = category
-                        buildPickerCategories()
-                        renderCurrentPickerPage()
-                    } else if (currentPickerPage == PickerPage.GIF && category == "add") {
-                        openContentPicker("image/gif")
-                    } else if (currentPickerPage == PickerPage.STICKERS) {
-                        pickerSearchInput.setText("")
-                    }
+            val categoryView: View = if (currentPickerPage == PickerPage.STICKERS) {
+                val preview = stickerAssets().filter { stickerPackFor(it) == category }.firstOrNull()
+                ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = preview?.let(::stickerPackTitle) ?: category
+                    preview?.let { setImageDrawable(loadStickerDrawable(it, dp(36))) }
                 }
-            })
+            } else {
+                TextView(this).apply {
+                    text = label
+                    textSize = 21f
+                    gravity = Gravity.CENTER
+                    setTextColor(getColor(if (currentPickerPage == PickerPage.EMOJI && currentEmojiCategory == category) R.color.navigation_active else R.color.text_secondary))
+                }
+            }
+            categoryView.setOnClickListener {
+                if (currentPickerPage == PickerPage.EMOJI) {
+                    currentEmojiCategory = category
+                    buildPickerCategories()
+                    renderCurrentPickerPage()
+                } else if (currentPickerPage == PickerPage.GIF && category == "add") {
+                    openContentPicker("image/gif")
+                } else if (currentPickerPage == PickerPage.STICKERS) {
+                    currentStickerPack = category
+                    buildPickerCategories()
+                    renderCurrentPickerPage()
+                }
+            }
+            pickerCategories.addView(categoryView, LinearLayout.LayoutParams(dp(42), dp(44)))
         }
     }
-
     private fun renderEmojiPicker() {
+        if (currentEmojiCategory == "developer_emoji_png" || currentEmojiCategory == "font_minecraft_png") {
+            renderCustomEmojiPicker(currentEmojiCategory)
+            return
+        }
         val allEmojis = listOf(
             "😀","😃","😄","😁","😆","😅","😂","🤣","🥲","😊","😇","🙂","🙃","😉","😍","🥰",
             "😘","😋","😎","🤩","🤔","🤗","😴","😭","😡","🤯","👍","👎","👏","🙌","🙏","💪",
@@ -1055,7 +1069,8 @@ class ChatConversationActivity : AppCompatActivity() {
 
     private fun renderStickerPicker() {
         val query = pickerSearchInput.text.toString().trim()
-        val names = (1..9).map { "stickers/$it.gif" }.filter { query.isBlank() || it.substringAfterLast('/').contains(query, ignoreCase = true) }
+        val names = stickerAssets().filter { stickerPackFor(it) == currentStickerPack }
+            .filter { query.isBlank() || it.substringAfterLast('/').substringBeforeLast('.').contains(query, ignoreCase = true) }
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         names.chunked(3).forEach { rowItems ->
             val row = LinearLayout(this).apply {
@@ -1131,6 +1146,94 @@ class ChatConversationActivity : AppCompatActivity() {
         pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
     }
 
+    private fun imageAssetsUnder(root: String): List<String> {
+        val result = mutableListOf<String>()
+        fun collect(path: String, depth: Int) {
+            if (depth > 4) return
+            assets.list(path).orEmpty().forEach { entry ->
+                val childPath = "$path/$entry"
+                if (entry.substringAfterLast('.', "").lowercase() in setOf("png", "gif", "webp")) result.add(childPath)
+                else collect(childPath, depth + 1)
+            }
+        }
+        collect(root, 0)
+        return result.sortedWith(compareBy<String>({ it.substringAfterLast('/').substringBeforeLast('.').toIntOrNull() ?: Int.MAX_VALUE }, { it }))
+    }
+
+    private fun stickerAssets(): List<String> = imageAssetsUnder("stickers")
+    private fun customEmojiAssets(pack: String): List<String> = imageAssetsUnder("emojis/$pack")
+
+    private fun packAssets(pack: String): List<String> = if (pack == "developer_emoji_png" || pack == "font_minecraft_png") customEmojiAssets(pack)
+        else stickerAssets().filter { stickerPackFor(it) == pack }
+
+    private fun customEmojiMarker(assetPath: String): String = "[[emoji:$assetPath]]"
+
+    private fun formatCustomEmojiText(text: CharSequence, sizePx: Int): android.text.SpannableStringBuilder {
+        val result = android.text.SpannableStringBuilder(text)
+        var scanFrom = 0
+        while (scanFrom < result.length) {
+            val source = result.toString()
+            val start = source.indexOf("[[emoji:", scanFrom)
+            if (start < 0) break
+            val end = source.indexOf("]]", start + 8)
+            if (end < 0) break
+            val assetPath = source.substring(start + 8, end)
+            val drawable = loadStickerDrawable(assetPath, sizePx)
+            if (drawable != null) {
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                result.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), start, end + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            scanFrom = end + 2
+        }
+        return result
+    }
+    private fun insertCustomEmoji(assetPath: String) {
+        val marker = customEmojiMarker(assetPath)
+        val cursor = messageInput.selectionStart.coerceIn(0, messageInput.text.length)
+        val updated = android.text.SpannableStringBuilder(messageInput.text).insert(cursor, marker)
+        val drawable = loadStickerDrawable(assetPath, dp(28))
+        if (drawable != null) {
+            drawable.setBounds(0, 0, dp(28), dp(28))
+            updated.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), cursor, cursor + marker.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        messageInput.setText(updated)
+        messageInput.setSelection((cursor + marker.length).coerceAtMost(messageInput.text.length))
+    }
+    private fun renderCustomEmojiPicker(pack: String) {
+        val names = customEmojiAssets(pack)
+        val grid = android.widget.GridLayout(this).apply { columnCount = 6 }
+        names.forEach { name ->
+            grid.addView(ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = name.substringAfterLast('/')
+                setImageDrawable(loadStickerDrawable(name, dp(38)))
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                setOnClickListener { insertCustomEmoji(name) }
+            }, android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(48)
+                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+            })
+        }
+        pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
+    }
+    private fun stickerPackFor(assetPath: String): String = when {
+        assetPath.contains("/gnomes_vk/") -> "gnomes_vk"
+        assetPath.contains("/hsr_mem_vk/") -> "hsr_mem_vk"
+        assetPath.contains("/stan_gravityfalls/") -> "stan_gravityfalls"
+        assetPath.contains("/developer_emoji_png/") -> "developer_emoji_png"
+        assetPath.contains("/font_minecraft_png/") -> "font_minecraft_png"
+        else -> "Le Fantasque"
+    }
+
+    private fun stickerPackTitle(assetPath: String): String = when (stickerPackFor(assetPath)) {
+        "gnomes_vk" -> "Гномы"
+        "hsr_mem_vk" -> "HSR мемы"
+        "stan_gravityfalls" -> "Стэн и Гравити Фолз"
+        "developer_emoji_png" -> "Developer Emoji"
+        "font_minecraft_png" -> "Minecraft Emoji"
+        else -> "Le Fantasque"
+    }
     private fun sendSticker(assetPath: String) {
         messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "sticker", mediaSource = assetPath, stickerEmoji = stickerEmojiFor(assetPath)))
         renderMessages()
@@ -1184,7 +1287,6 @@ class ChatConversationActivity : AppCompatActivity() {
     private fun sendGif(uri: Uri) {
         messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "gif", mediaUri = uri, fileName = queryDisplayName(uri)))
         renderMessages()
-        if (emojiStickerPanel.visibility == View.VISIBLE) showPickerPage(PickerPage.GIF)
     }
 
     private fun currentMessageTime(): String =

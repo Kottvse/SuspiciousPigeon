@@ -43,19 +43,6 @@
             android:clickable="true"
             android:focusable="true" />
         <Button
-            android:id="@+id/wallHeaderAdd"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
-            android:contentDescription="Добавить пост"
-            app:icon="@drawable/ic_action_add"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
-        <Button
             android:id="@+id/wallNotifications"
             style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"

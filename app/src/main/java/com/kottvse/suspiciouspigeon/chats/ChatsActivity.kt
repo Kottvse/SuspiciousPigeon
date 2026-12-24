@@ -107,15 +107,11 @@ class ChatsActivity : AppCompatActivity() {
         }
     }
 
-    // Верхнее меню содержит избранное, VPN-заглушку и создание чатов.
+    // Верхнее меню содержит избранное и создание чатов.
     private fun showHeaderMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menu.add("Избранное").setOnMenuItemClickListener {
                 showFavorites()
-                true
-            }
-            menu.add("VPN").setOnMenuItemClickListener {
-                toast("Настройка VPN появится позже")
                 true
             }
             menu.add("Создать чат").setOnMenuItemClickListener {

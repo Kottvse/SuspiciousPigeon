@@ -1,6 +1,7 @@
 ﻿package com.kottvse.suspiciouspigeon.comments
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -98,11 +99,37 @@ object CommentThreadDialog {
                 }
                 val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 8)) }
                 val header = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
+                val initials = comment.author.trim().split(" ")
+                    .take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("")
+                val avatar = TextView(activity).apply {
+                    text = initials
+                    gravity = Gravity.CENTER
+                    textSize = 10f
+                    val colors = intArrayOf(
+                        Color.rgb(241, 229, 255), Color.rgb(255, 239, 196),
+                        Color.rgb(220, 244, 230), Color.rgb(255, 225, 211),
+                        Color.rgb(220, 238, 255), Color.rgb(250, 225, 237)
+                    )
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(colors[Math.floorMod(comment.author.hashCode(), colors.size)])
+                    }
+                    contentDescription = "Профиль: ${comment.author}"
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { CommentProfileNavigation.open(activity, comment.author) }
+                }
+                header.addView(avatar, LinearLayout.LayoutParams(dp(activity, 30), dp(activity, 30)).apply {
+                    marginEnd = dp(activity, 8)
+                })
                 header.addView(TextView(activity).apply {
                     text = comment.author + if (comment.edited) " · ред." else ""
                     textSize = 13f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(activity.getColor(R.color.text_primary))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { CommentProfileNavigation.open(activity, comment.author) }
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 header.addView(TextView(activity).apply { text = comment.time; textSize = 11f; setTextColor(activity.getColor(R.color.text_secondary)) })

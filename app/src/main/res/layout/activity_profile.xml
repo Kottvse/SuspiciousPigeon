@@ -122,6 +122,18 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/profileTestBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="7dp"
+                        android:background="@drawable/bg_profile_badge"
+                        android:paddingHorizontal="11dp"
+                        android:paddingVertical="4dp"
+                        android:text="8 лет вместе!"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="12sp" />
+
+                    <TextView
                         android:id="@+id/profileTag"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -215,6 +227,127 @@
                     android:textSize="24sp" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/profileBadgesCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_styled_dialog"
+                android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Бейджи"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/profileBadgesEdit"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:gravity="center"
+                        android:text="✎"
+                        android:textColor="@color/navigation_active"
+                        android:background="@drawable/bg_circle_surface"
+                        android:contentDescription="Редактировать бейджи" />
+                    <TextView
+                        android:id="@+id/profileBadgesShowAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:gravity="center"
+                        android:background="@drawable/bg_profile_badge"
+                        android:paddingHorizontal="12dp"
+                        android:text="Показать все"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="12sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/profileBadgeItem"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
+                    <ImageView
+                        android:id="@+id/profileBadgeImage"
+                        android:layout_width="64dp"
+                        android:layout_height="64dp"
+                        android:src="@drawable/ic_badge_anniversary"
+                        android:contentDescription="Бейдж 8 лет вместе" />
+                    <TextView
+                        android:id="@+id/profileBadgeCaption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="8 лет вместе!"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/profileAchievementsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_styled_dialog"
+                android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Ачивки"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/profileAchievementsEdit"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:gravity="center"
+                        android:text="✎"
+                        android:textColor="@color/navigation_active"
+                        android:background="@drawable/bg_circle_surface"
+                        android:contentDescription="Редактировать ачивки" />
+                    <TextView
+                        android:id="@+id/profileAchievementsShowAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="8dp"
+                        android:gravity="center"
+                        android:background="@drawable/bg_profile_badge"
+                        android:paddingHorizontal="12dp"
+                        android:text="Показать все"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="12sp" />
+                </LinearLayout>
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:id="@+id/profileAchievementsList"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
             <!-- Тестовый блок уровня и прогресса для будущей системы достижений. -->
             <LinearLayout
                 android:id="@+id/profileLevelCard"
@@ -257,6 +390,20 @@
                         android:text="463 / 3000 очков"
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
+                    <TextView
+                        android:id="@+id/profileLevelsHelp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_circle_surface"
+                        android:gravity="center"
+                        android:text="&#63;"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="Список уровней и опыта" />
                 </LinearLayout>
             </LinearLayout>
 

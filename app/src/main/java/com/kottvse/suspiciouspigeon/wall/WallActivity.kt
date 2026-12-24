@@ -70,8 +70,7 @@ class WallActivity : AppCompatActivity() {
             startActivity(Intent(this, ProfileActivity::class.java))
         }
 
-        // Обе кнопки используют общий выбор типа публикации.
-        findViewById<Button>(R.id.wallHeaderAdd).setOnClickListener { showCreatePostOptions() }
+        // Плавающая кнопка открывает создание публикации.
         findViewById<Button>(R.id.wallFloatingAdd).setOnClickListener { showCreatePostOptions() }
 
         // Логотип возвращает ленту к самому свежему посту.
@@ -399,32 +398,26 @@ class WallActivity : AppCompatActivity() {
                     title = "Создать тред",
                     subtitle = "Опубликовать сообщение от своего имени",
                     icon = R.drawable.ic_nav_wall,
-                    onClick = { showCreatePostDialog("Тред") }
-                ),
-                StyledActionSheet.Action(
-                    title = "Пост в канале",
-                    subtitle = "Опубликовать запись в канале",
-                    icon = R.drawable.ic_action_add,
-                    onClick = { showCreatePostDialog("Канал") }
+                    onClick = { showCreatePostDialog() }
                 )
             )
         )
     }
 
-    private fun showCreatePostDialog(kind: String) {
+    private fun showCreatePostDialog() {
         val input = EditText(this).apply {
             hint = "Текст публикации"
             minLines = 4
             gravity = Gravity.TOP
         }
         AlertDialog.Builder(this)
-            .setTitle(if (kind == "Тред") "Новый тред" else "Пост в канале")
+            .setTitle("Новый тред")
             .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Новая публикация"))
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Опубликовать") { _, _ ->
                 val body = input.text.toString().trim()
                 if (body.isNotEmpty()) {
-                    posts.add(0, WallPost("Александр Воронов", "@voronov", kind, "АВ", body, 0, 0, 1, true, false, 0))
+                    posts.add(0, WallPost("Александр Воронов", "@voronov", "Тред", "АВ", body, 0, 0, 1, true, false, 0))
                     renderFeed()
                     feedScroll.smoothScrollTo(0, 0)
                 } else {

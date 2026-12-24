@@ -35,12 +35,20 @@ class ProfileActivity : AppCompatActivity() {
     private var ownAbout = "Люблю городские прогулки, книги и хорошие разговоры."
     private var displayedProfileName = ownName
     private var isOwnProfile = true
+    private val badgeItems = listOf("8 лет вместе!")
+    private val achievementItems = listOf(
+        "Голос сообщества F", "Страницы, которые жду", "Покоритель страниц F",
+        "Слова, которые ценят", "Коллекционер чудес F"
+    )
+    private val visibleBadges = badgeItems.toMutableSet()
+    private val visibleAchievements = achievementItems.toMutableSet()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_profile)
         findViewById<View>(R.id.main).applySystemAndImeInsets()
+        moveBadgeSectionsBelowStatistics()
         loadOwnProfile()
         bindProfileTarget()
         contentList = findViewById(R.id.profileContentList)
@@ -51,6 +59,21 @@ class ProfileActivity : AppCompatActivity() {
             if (isOwnProfile) startActivity(Intent(this, EditProfileActivity::class.java))
         }
         findViewById<TextView>(resourceId("profileStatsMoreTile")).setOnClickListener { showStatistics() }
+        findViewById<TextView>(resourceId("profileLevelsHelp")).setOnClickListener { showLevelInfo() }
+        findViewById<TextView>(resourceId("profileBadgesShowAll")).setOnClickListener {
+            showCollection("Бейджи", badgeItems)
+        }
+        findViewById<TextView>(resourceId("profileAchievementsShowAll")).setOnClickListener {
+            showCollection("Ачивки", achievementItems)
+        }
+        findViewById<TextView>(resourceId("profileBadgesEdit")).setOnClickListener {
+            editCollection("Бейджи", badgeItems, visibleBadges) { renderBadges() }
+        }
+        findViewById<TextView>(resourceId("profileAchievementsEdit")).setOnClickListener {
+            editCollection("Ачивки", achievementItems, visibleAchievements) { renderAchievements() }
+        }
+        renderBadges()
+        renderAchievements()
         findViewById<TextView>(R.id.profileAvatar).setOnClickListener {
             Toast.makeText(this, "Смена аватара появится позже", Toast.LENGTH_SHORT).show()
         }
@@ -59,6 +82,7 @@ class ProfileActivity : AppCompatActivity() {
                 startActivity(Intent(this, com.kottvse.suspiciouspigeon.chats.ChannelActivity::class.java).apply {
                     putExtra(com.kottvse.suspiciouspigeon.chats.ChannelActivity.EXTRA_TITLE, "Логово дачника 🎮")
                     putExtra(com.kottvse.suspiciouspigeon.chats.ChannelActivity.EXTRA_AVATAR, "ЛД")
+                        putExtra(com.kottvse.suspiciouspigeon.chats.ChannelActivity.EXTRA_OWNED, true)
                 })
             }
         }
@@ -99,6 +123,10 @@ class ProfileActivity : AppCompatActivity() {
             if (isOwn) ownAbout else "Профиль пользователя"
         findViewById<View>(resourceId("profilePersonalChannel")).visibility =
             if (isOwn) View.VISIBLE else View.GONE
+        findViewById<View>(resourceId("profileBadgesEdit")).visibility = if (isOwn) View.VISIBLE else View.GONE
+        findViewById<View>(resourceId("profileAchievementsEdit")).visibility = if (isOwn) View.VISIBLE else View.GONE
+        findViewById<TextView>(resourceId("profileTestBadge")).visibility =
+            if (badgeItems.first() in visibleBadges) View.VISIBLE else View.GONE
         findViewById<ImageButton>(R.id.profileEditButton).visibility =
             if (isOwn) View.VISIBLE else View.GONE
         findViewById<ImageButton>(R.id.profileBackButton).visibility =
@@ -162,6 +190,142 @@ class ProfileActivity : AppCompatActivity() {
         ProfilePost("Небольшой фотоотчёт с прогулки по набережной.", 8, 3, 184, "Вчера"),
         ProfilePost("Сегодня отличный день, чтобы начать что-то новое.", 8, 3, 201, "10 июня")
     )
+
+    private fun moveBadgeSectionsBelowStatistics() {
+        val badges = findViewById<View>(resourceId("profileBadgesCard"))
+        val achievements = findViewById<View>(resourceId("profileAchievementsCard"))
+        val parent = badges.parent as? LinearLayout ?: return
+        parent.removeView(badges)
+        parent.removeView(achievements)
+        val statsIndex = parent.indexOfChild(findViewById<View>(resourceId("profileStatsCard")))
+        parent.addView(badges, statsIndex + 1)
+        parent.addView(achievements, statsIndex + 2)
+    }
+
+    private fun renderBadges() {
+        val badge = findViewById<LinearLayout>(resourceId("profileBadgeItem"))
+        val visible = badgeItems.firstOrNull { it in visibleBadges }
+        badge.visibility = if (visible == null) View.GONE else View.VISIBLE
+        if (visible != null) findViewById<TextView>(resourceId("profileBadgeCaption")).text = visible
+        findViewById<TextView>(resourceId("profileTestBadge")).visibility =
+            if (visible != null) View.VISIBLE else View.GONE
+    }
+
+    private fun renderAchievements() {
+        val list = findViewById<LinearLayout>(resourceId("profileAchievementsList"))
+        list.removeAllViews()
+        val colors = listOf(0xFFFFD6B8.toInt(), 0xFFDCEBFF.toInt(), 0xFFE9DDF7.toInt(), 0xFFFFD9E5.toInt(), 0xFFD8F0E2.toInt())
+        achievementItems.filter { it in visibleAchievements }.forEachIndexed { index, title ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(88), -2).apply { marginEnd = dp(8) }
+            }
+            val emblem = TextView(this).apply {
+                text = listOf("✦", "▤", "★", "❝", "◇")[index % 5]
+                gravity = Gravity.CENTER
+                textSize = 25f
+                setTextColor(getColor(R.color.avatar_foreground))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(colors[index % colors.size])
+                    setStroke(dp(1), getColor(R.color.navigation_active))
+                }
+            }
+            item.addView(emblem, LinearLayout.LayoutParams(dp(58), dp(58)))
+            item.addView(TextView(this).apply {
+                text = title
+                gravity = Gravity.CENTER
+                textSize = 11f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(0, dp(6), 0, 0)
+            })
+            list.addView(item)
+        }
+    }
+
+    private fun showCollection(title: String, items: List<String>) {
+        if (title == "Бейджи") {
+            val dialog = Dialog(this)
+            val page = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(getColor(R.color.background))
+                }
+                setPadding(dp(20), dp(18), dp(20), dp(20))
+            }
+            page.addView(TextView(this).apply {
+                text = title
+                textSize = 20f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.text_primary))
+                setPadding(0, 0, 0, dp(14))
+            })
+            items.forEach { badgeName ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor(getColor(R.color.block))
+                    }
+                }
+                row.addView(android.widget.ImageView(this).apply {
+                    setImageResource(R.drawable.ic_badge_anniversary)
+                    contentDescription = badgeName
+                }, LinearLayout.LayoutParams(dp(64), dp(64)))
+                row.addView(TextView(this).apply {
+                    text = badgeName
+                    textSize = 15f
+                    setTextColor(getColor(R.color.text_primary))
+                    setPadding(dp(12), 0, 0, 0)
+                })
+                page.addView(row)
+            }
+            page.addView(TextView(this).apply {
+                text = "Готово"
+                gravity = Gravity.CENTER
+                textSize = 14f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.navigation_active))
+                setPadding(0, dp(16), 0, dp(4))
+                setOnClickListener { dialog.dismiss() }
+            })
+            dialog.setContentView(page)
+            dialog.show()
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(dp(340), -2)
+            return
+        }
+        AlertDialog.Builder(this, R.style.ThemeOverlay_SuspiciousPigeon_AlertDialog)
+            .setTitle(title)
+            .setItems(items.toTypedArray(), null)
+            .setPositiveButton("Готово", null)
+            .show()
+    }
+
+    private fun editCollection(
+        title: String,
+        items: List<String>,
+        selected: MutableSet<String>,
+        onSaved: () -> Unit
+    ) {
+        val checked = BooleanArray(items.size) { items[it] in selected }
+        AlertDialog.Builder(this, R.style.ThemeOverlay_SuspiciousPigeon_AlertDialog)
+            .setTitle("Что показывать: $title")
+            .setMultiChoiceItems(items.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                selected.clear()
+                items.forEachIndexed { index, item -> if (checked[index]) selected.add(item) }
+                onSaved()
+            }
+            .show()
+    }
 
     private fun renderProfileContent() {
         contentList.removeAllViews()
@@ -336,6 +500,80 @@ class ProfileActivity : AppCompatActivity() {
                 true
             }
             show()
+        }
+    }
+
+    private fun showLevelInfo() {
+        val levels = listOf(
+            "Закаленное Тело" to 10,
+            "Начальный Элемент" to 140,
+            "Преобразование Ци" to 350,
+            "Разделение и Воссоединение" to 400,
+            "Истинный Элемент" to 600,
+            "Бессмертное Вознесение" to 1000,
+            "Трансцендентность" to 1500,
+            "Святой" to 3000,
+            "Святой король" to 5000,
+            "Возвращение Происхождения" to 8000,
+            "Король Происхождения" to 15000,
+            "Источник Дао" to 25000,
+            "Псевдо-Император" to 40000,
+            "Император" to 60000,
+            "Печать Дао" to 70000,
+            "Полуоткрытые небеса" to 80000,
+            "Открытые Небеса" to 90000,
+            "Созидание" to 100000
+        )
+        val dialog = Dialog(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(getColor(R.color.background))
+                cornerRadius = dp(24).toFloat()
+            }
+            setPadding(dp(20), dp(18), dp(20), dp(22))
+        }
+        content.addView(TextView(this).apply {
+            text = "Уровни и опыт"
+            textSize = 20f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.text_primary))
+            setPadding(0, 0, 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Количество опыта, необходимое для достижения каждого уровня"
+            textSize = 13f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, 0, 0, dp(10))
+        })
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        levels.forEachIndexed { index, (name, xp) ->
+            rows.addView(TextView(this).apply {
+                text = "${index + 1}. $name — $xp опыта"
+                textSize = 15f
+                setTextColor(getColor(R.color.text_primary))
+                setPadding(0, dp(7), 0, dp(7))
+            })
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(rows) }
+        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.addView(TextView(this).apply {
+            text = "Закрыть"
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.navigation_active))
+            setPadding(0, dp(14), 0, 0)
+            setOnClickListener { dialog.dismiss() }
+        })
+        dialog.setContentView(content)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(.45f)
+            setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+            setGravity(Gravity.BOTTOM)
         }
     }
 
