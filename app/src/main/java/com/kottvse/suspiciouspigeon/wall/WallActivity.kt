@@ -1,6 +1,8 @@
 ﻿package com.kottvse.suspiciouspigeon.wall
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.Gravity
@@ -93,8 +95,8 @@ class WallActivity : AppCompatActivity() {
         val destinations = listOf(
             R.id.navWall to WallActivity::class.java,
             R.id.navChats to ChatsActivity::class.java,
-            R.id.navSettings to SettingsActivity::class.java,
-            R.id.navProfile to ProfileActivity::class.java
+            R.id.navProfile to ProfileActivity::class.java,
+            R.id.navMenu to SettingsActivity::class.java
         )
         destinations.forEach { (viewId, destination) ->
             val item = findViewById<LinearLayout>(viewId)
@@ -142,8 +144,22 @@ class WallActivity : AppCompatActivity() {
             text = post.avatar
             gravity = Gravity.CENTER
             textSize = 17f
-            setTextColor(getColor(R.color.avatar_foreground))
-            setBackgroundResource(R.drawable.bg_avatar)
+            val colors = intArrayOf(
+                Color.rgb(241, 229, 255), Color.rgb(255, 239, 196),
+                Color.rgb(220, 244, 230), Color.rgb(255, 225, 211),
+                Color.rgb(220, 238, 255), Color.rgb(250, 225, 237)
+            )
+            val foregrounds = intArrayOf(
+                Color.rgb(112, 67, 174), Color.rgb(135, 95, 20),
+                Color.rgb(43, 119, 78), Color.rgb(159, 78, 40),
+                Color.rgb(52, 104, 151), Color.rgb(145, 62, 105)
+            )
+            val index = Math.floorMod(post.author.hashCode(), colors.size)
+            setTextColor(foregrounds[index])
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(colors[index])
+            }
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         }
         header.addView(avatar)

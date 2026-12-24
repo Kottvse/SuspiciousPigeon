@@ -1,10 +1,11 @@
 ﻿package com.kottvse.suspiciouspigeon.comments
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.TextWatcher
 import android.text.Editable
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
@@ -112,8 +113,22 @@ object InlineCommentsView {
                 text = comment.author.split(" ").take(2).joinToString("") { it.take(1) }
                 gravity = Gravity.CENTER
                 textSize = 10f
-                setTextColor(activity.getColor(R.color.avatar_foreground))
-                setBackgroundResource(R.drawable.bg_avatar)
+                val avatarColors = intArrayOf(
+                    Color.rgb(241, 229, 255), Color.rgb(255, 239, 196),
+                    Color.rgb(220, 244, 230), Color.rgb(255, 225, 211),
+                    Color.rgb(220, 238, 255), Color.rgb(250, 225, 237)
+                )
+                val foregroundColors = intArrayOf(
+                    Color.rgb(112, 67, 174), Color.rgb(135, 95, 20),
+                    Color.rgb(43, 119, 78), Color.rgb(159, 78, 40),
+                    Color.rgb(52, 104, 151), Color.rgb(145, 62, 105)
+                )
+                val avatarIndex = Math.floorMod(comment.author.hashCode(), avatarColors.size)
+                setTextColor(foregroundColors[avatarIndex])
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(avatarColors[avatarIndex])
+                }
                 layoutParams = LinearLayout.LayoutParams(dp(activity, if (isReply) 25 else 30), dp(activity, if (isReply) 25 else 30))
             })
             val details = LinearLayout(activity).apply {

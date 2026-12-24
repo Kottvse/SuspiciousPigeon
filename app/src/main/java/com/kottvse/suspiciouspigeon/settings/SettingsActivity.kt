@@ -37,14 +37,14 @@ class SettingsActivity : AppCompatActivity() {
         val destinations = listOf(
             R.id.navWall to WallActivity::class.java,
             R.id.navChats to ChatsActivity::class.java,
-            R.id.navSettings to SettingsActivity::class.java,
-            R.id.navProfile to ProfileActivity::class.java
+            R.id.navProfile to ProfileActivity::class.java,
+            R.id.navMenu to SettingsActivity::class.java
         )
         destinations.forEach { (id, destination) ->
             val item = findViewById<LinearLayout>(id)
-            item.isSelected = id == R.id.navSettings
+            item.isSelected = id == R.id.navMenu
             item.setOnClickListener {
-                if (id != R.id.navSettings) {
+                if (id != R.id.navMenu) {
                     startActivity(Intent(this, destination))
                     overridePendingTransition(0, 0)
                     finish()

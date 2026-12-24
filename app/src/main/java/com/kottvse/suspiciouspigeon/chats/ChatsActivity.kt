@@ -1,6 +1,8 @@
 package com.kottvse.suspiciouspigeon.chats
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -8,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -41,8 +44,16 @@ class ChatsActivity : AppCompatActivity() {
         ChatPreview("Поездка на дачу", "Беседа", "Сергей: Выезжаем в 9:00", "Сб", "ПД", 3),
         ChatPreview("Волонтёры района", "Канал", "Сбор вещей открыт", "Пт", "В", 0),
         ChatPreview("Дмитрий Орлов", "Личные", "Созвонимся завтра", "12.06", "ДО", 0),
-        ChatPreview("Семья", "Беседа", "Мама: Всем хорошего дня!", "11.06", "С", 5),
+        ChatPreview("Семья", "Беседа", "Мама: Всем хорошего дня!", "11:12", "С", 5, pinned = true),
         ChatPreview("Sapphire Integrated", "Сервис", "Добро пожаловать в мессенджер", "10.06", "SI", 0)
+    )
+
+    private var activeFilter = "Все"
+    private val filters = listOf(
+        R.id.filterAll to "Все",
+        R.id.filterPrivate to "Личные",
+        R.id.filterGroups to "Беседа",
+        R.id.filterChannels to "Канал"
     )
 
     private val availableUsers = listOf(
@@ -60,6 +71,7 @@ class ChatsActivity : AppCompatActivity() {
         chatsList = findViewById(R.id.chatsList)
         searchInput = findViewById(R.id.chatSearch)
         renderChats()
+        setupChatFilters()
 
         // Поиск обновляет список сразу при вводе названия или текста сообщения.
         searchInput.addTextChangedListener(object : TextWatcher {
@@ -69,7 +81,7 @@ class ChatsActivity : AppCompatActivity() {
         })
 
         findViewById<Button>(R.id.chatsMenuButton).setOnClickListener { showHeaderMenu(it) }
-        findViewById<Button>(R.id.createChatButton).setOnClickListener { showCreateOptions() }
+        findViewById<ImageButton>(R.id.createChatButton).setOnClickListener { showCreateOptions() }
 
         // Отмечаем текущий пункт и переключаемся между существующими основными экранами.
         setupBottomNavigation()
@@ -79,8 +91,8 @@ class ChatsActivity : AppCompatActivity() {
         val destinations = listOf(
             R.id.navWall to WallActivity::class.java,
             R.id.navChats to ChatsActivity::class.java,
-            R.id.navSettings to SettingsActivity::class.java,
-            R.id.navProfile to ProfileActivity::class.java
+            R.id.navProfile to ProfileActivity::class.java,
+            R.id.navMenu to SettingsActivity::class.java
         )
         destinations.forEach { (viewId, destination) ->
             val item = findViewById<LinearLayout>(viewId)
@@ -203,18 +215,29 @@ class ChatsActivity : AppCompatActivity() {
             .show()
     }
 
-    // Показываем только подходящие результаты поиска, сохраняя исходный порядок списка.
+    private fun setupChatFilters() {
+        filters.forEach { (viewId, filter) ->
+            findViewById<TextView>(viewId).setOnClickListener {
+                activeFilter = filter
+                filters.forEach { (id, value) -> findViewById<View>(id).isSelected = value == activeFilter }
+                renderChats()
+            }
+        }
+        filters.forEach { (id, value) -> findViewById<View>(id).isSelected = value == activeFilter }
+    }
+
+    // Закреплённые чаты идут отдельным блоком и не дублируются в общей ленте.
     private fun renderChats() {
         if (!::chatsList.isInitialized) return
         chatsList.removeAllViews()
         val query = searchInput.text.toString().trim()
-        val filtered = chats.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.lastMessage.contains(query, ignoreCase = true)
-        }.sortedByDescending { it.pinned }
-        filtered.forEachIndexed { index, chat ->
-            chatsList.addView(createChatRow(chat))
-            if (index != filtered.lastIndex) addChatDivider()
+        val filtered = chats.filter { chat ->
+            (activeFilter == "Все" ||
+                (activeFilter == "Личные" && chat.type == "Личные") ||
+                (activeFilter == "Беседа" && chat.type == "Беседа") ||
+                (activeFilter == "Канал" && chat.type == "Канал")) &&
+                (chat.title.contains(query, ignoreCase = true) ||
+                    chat.lastMessage.contains(query, ignoreCase = true))
         }
         if (filtered.isEmpty()) {
             chatsList.addView(TextView(this).apply {
@@ -223,6 +246,35 @@ class ChatsActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, dp(36), 0, dp(36))
             })
+            return
+        }
+        val pinned = if (query.isBlank()) filtered.filter { it.pinned } else emptyList()
+        val unpinned = if (query.isBlank()) filtered.filterNot { it.pinned } else filtered
+        if (pinned.isNotEmpty()) {
+            addSectionLabel("Закреплённые")
+            addChatRows(pinned)
+            addSectionLabel(if (query.isBlank()) "Все чаты" else "Результаты")
+            addChatRows(unpinned)
+        } else {
+            addSectionLabel(if (query.isBlank()) "Все чаты" else "Результаты")
+            addChatRows(unpinned)
+        }
+    }
+
+    private fun addSectionLabel(label: String) {
+        chatsList.addView(TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(dp(16), dp(12), dp(16), dp(6))
+        })
+    }
+
+    private fun addChatRows(items: List<ChatPreview>) {
+        items.forEachIndexed { index, chat ->
+            chatsList.addView(createChatRow(chat))
+            if (index != items.lastIndex) addChatDivider()
         }
     }
 
@@ -283,11 +335,30 @@ class ChatsActivity : AppCompatActivity() {
             text = chat.avatar
             gravity = Gravity.CENTER
             textSize = 17f
-            setTextColor(getColor(R.color.avatar_foreground))
-            textSize = 16f
+            val avatarColors = intArrayOf(
+                Color.rgb(241, 229, 255),
+                Color.rgb(255, 239, 196),
+                Color.rgb(220, 244, 230),
+                Color.rgb(255, 225, 211),
+                Color.rgb(220, 238, 255),
+                Color.rgb(250, 225, 237)
+            )
+            val foregroundColors = intArrayOf(
+                Color.rgb(112, 67, 174),
+                Color.rgb(135, 95, 20),
+                Color.rgb(43, 119, 78),
+                Color.rgb(159, 78, 40),
+                Color.rgb(52, 104, 151),
+                Color.rgb(145, 62, 105)
+            )
+            val colorIndex = Math.floorMod(chat.title.hashCode(), avatarColors.size)
+            setTextColor(foregroundColors[colorIndex])
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setBackgroundResource(R.drawable.bg_avatar)
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(avatarColors[colorIndex])
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
         row.addView(avatar)
 
@@ -301,7 +372,8 @@ class ChatsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = (if (chat.favorite) "★ " else "") + (if (chat.type == "Канал") "◉ " else if (chat.type == "Беседа") "👥 " else "") + chat.title
+            text = (if (chat.favorite) "★ " else "") +
+                (if (chat.type == "Канал") "# " else "") + chat.title
             textSize = 16f
             setTextColor(getColor(R.color.text_primary))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -309,13 +381,23 @@ class ChatsActivity : AppCompatActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val time = TextView(this).apply {
+        val timeColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        timeColumn.addView(TextView(this).apply {
             text = chat.time
             textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
-        }
+        })
+        timeColumn.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_chat_pinned)
+            visibility = if (chat.pinned) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14))
+            contentDescription = if (chat.pinned) "Закреплённый чат" else null
+        })
         titleLine.addView(title)
-        titleLine.addView(time)
+        titleLine.addView(timeColumn)
         details.addView(titleLine)
 
         val messageLine = TextView(this).apply {
@@ -334,9 +416,9 @@ class ChatsActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 textSize = 12f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(R.color.avatar_foreground))
-                setBackgroundResource(R.drawable.bg_avatar)
-                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+                setTextColor(getColor(R.color.on_accent))
+                setBackgroundResource(R.drawable.bg_chat_unread)
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
             }
             row.addView(unread)
         }
@@ -346,7 +428,7 @@ class ChatsActivity : AppCompatActivity() {
     // Разделитель начинается под аватаром, как в компактных списках диалогов.
     private fun addChatDivider() {
         chatsList.addView(View(this).apply {
-            setBackgroundColor(0x332C2C31)
+            setBackgroundColor(getColor(R.color.outline))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
                 marginStart = dp(80)
             }

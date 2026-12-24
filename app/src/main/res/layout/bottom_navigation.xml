@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Общая нижняя навигация основных разделов приложения. -->
+<!-- Порядок вкладок: Стена, Чаты, Профиль, Меню (настройки). -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="72dp"
+    android:layout_height="match_parent"
     android:orientation="horizontal"
     android:baselineAligned="false"
     android:gravity="center"
-    android:background="@color/block"
-    android:paddingHorizontal="6dp">
+    android:background="@drawable/bg_bottom_navigation"
+    android:paddingHorizontal="5dp"
+    android:paddingVertical="5dp">
 
     <LinearLayout
         android:id="@+id/navWall"
@@ -64,32 +65,6 @@
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/navSettings"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="8dp"
-        android:background="@drawable/navigation_item_selector"
-        android:clickable="true"
-        android:focusable="true"
-        android:contentDescription="@string/nav_settings">
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_nav_settings"
-            app:tint="@color/navigation_icon_tint_selector"
-            android:importantForAccessibility="no" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/nav_settings"
-            android:textColor="@color/navigation_text_selector"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <LinearLayout
         android:id="@+id/navProfile"
         android:layout_width="0dp"
         android:layout_height="match_parent"
@@ -111,6 +86,33 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/nav_profile"
+            android:textColor="@color/navigation_text_selector"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Пункт меню ведёт к существующей панели настроек. -->
+    <LinearLayout
+        android:id="@+id/navMenu"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:background="@drawable/navigation_item_selector"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/nav_menu">
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_action_more"
+            app:tint="@color/navigation_icon_tint_selector"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_menu"
             android:textColor="@color/navigation_text_selector"
             android:textSize="11sp" />
     </LinearLayout>

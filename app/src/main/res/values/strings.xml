@@ -5,6 +5,7 @@
     <string name="nav_chats">Чаты</string>
     <string name="nav_settings">Настройки</string>
     <string name="nav_profile">Профиль</string>
+    <string name="nav_menu">Меню</string>
     <string name="profile_online">в сети</string>
     <string name="profile_recently_seen">был(а) недавно</string>
     <string name="profile_message">Сообщение</string>
