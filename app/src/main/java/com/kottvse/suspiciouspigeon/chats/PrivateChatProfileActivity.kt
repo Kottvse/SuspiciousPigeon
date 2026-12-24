@@ -1,14 +1,19 @@
 package com.kottvse.suspiciouspigeon.chats
 
+import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -20,16 +25,15 @@ class PrivateChatProfileActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_TITLE = "private_profile_title"
         const val EXTRA_AVATAR = "private_profile_avatar"
+        const val EXTRA_LAST_SEEN = "private_profile_last_seen"
     }
 
-    private val tabs = listOf("Подарки 🚀", "Медиа", "Файлы", "Ссылки")
-    private var selectedTab = "Подарки 🚀"
+    private val tabs = listOf("Медиа", "Файлы", "Ссылки")
+    private var selectedTab = "Медиа"
     private var isMuted = false
-    private var isContact = false
     private lateinit var actions: LinearLayout
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabContent: LinearLayout
-    private lateinit var contactAction: TextView
     private lateinit var title: String
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,23 +48,21 @@ class PrivateChatProfileActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.privateProfileAvatar).text = avatar
         findViewById<TextView>(R.id.privateProfileUsername).text =
             "@${title.lowercase().replace(" ", "").replace("ё", "e")}"
+        val lastSeen = intent.getStringExtra(EXTRA_LAST_SEEN)
+            ?: SimpleDateFormat("d MMMM, HH:mm", Locale.forLanguageTag("ru")).format(Date())
+        findViewById<TextView>(R.id.privateProfileStatus).text = "был(а) в сети $lastSeen"
         actions = findViewById(R.id.privateProfileActions)
         tabStrip = findViewById(R.id.privateProfileTabs)
         tabContent = findViewById(R.id.privateProfileTabContent)
-        contactAction = findViewById(R.id.privateProfileContactAction)
-
-        findViewById<Button>(R.id.privateProfileBack).setOnClickListener { finish() }
-        findViewById<Button>(R.id.privateProfileMore).setOnClickListener { showMore(it) }
-        findViewById<TextView>(R.id.privateProfileQr).setOnClickListener {
-            showSheet("QR-код") {
-                addView(infoRow("▦", "QR-код профиля", "Демонстрационная карточка"))
-            }
+        findViewById<ImageButton>(R.id.privateProfileBack).setOnClickListener { finish() }
+        findViewById<ImageButton>(R.id.privateProfileMore).setOnClickListener { showMore(it) }
+        findViewById<Button>(R.id.privateProfileOpenFull).setOnClickListener {
+            startActivity(Intent(this, com.kottvse.suspiciouspigeon.profille.ProfileActivity::class.java).apply {
+                putExtra(com.kottvse.suspiciouspigeon.profille.ProfileActivity.EXTRA_PROFILE_NAME, title)
+                putExtra(com.kottvse.suspiciouspigeon.profille.ProfileActivity.EXTRA_PROFILE_TAG, findViewById<TextView>(R.id.privateProfileUsername).text.toString())
+                putExtra(com.kottvse.suspiciouspigeon.profille.ProfileActivity.EXTRA_PROFILE_AVATAR, avatar)
+            })
         }
-        contactAction.setOnClickListener {
-            isContact = !isContact
-            contactAction.text = if (isContact) "✓     Добавлен в контакты" else "♙     Добавить в контакты"
-        }
-        findViewById<Button>(R.id.privateProfileGiftButton).setOnClickListener { showGiftSheet() }
         render()
     }
 
@@ -75,12 +77,11 @@ class PrivateChatProfileActivity : AppCompatActivity() {
         actions.removeAllViews()
         listOf(
             Triple("●", "Чат") { finish() },
-            Triple(if (isMuted) "♩" else "♫", if (isMuted) "Без звука" else "Звук") {
-                isMuted = !isMuted; renderActions()
+            Triple(if (isMuted) "♩" else "♫", "Уведомления") {
+                isMuted = !isMuted
+                renderActions()
                 toast(if (isMuted) "Уведомления выключены" else "Уведомления включены")
-            },
-            Triple("☎", "Звонок") { toast("Звонок появится после подключения сервера") },
-            Triple("♔", "Подарок") { showGiftSheet() }
+            }
         ).forEach { (icon, label, action) ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -125,23 +126,39 @@ class PrivateChatProfileActivity : AppCompatActivity() {
 
     private fun renderTabContent() {
         tabContent.removeAllViews()
+        if (selectedTab == "Медиа") {
+            val media = listOf("🖼️" to "Фото", "🎞️" to "Видео", "🎥" to "Кружки")
+            val grid = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            media.forEach { (icon, label) ->
+                grid.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = rounded(getColor(R.color.block), 18)
+                    setPadding(dp(8), dp(12), dp(8), dp(12))
+                    addView(TextView(this@PrivateChatProfileActivity).apply {
+                        text = icon
+                        textSize = 30f
+                        gravity = Gravity.CENTER
+                    })
+                    addView(TextView(this@PrivateChatProfileActivity).apply {
+                        text = label
+                        textSize = 12f
+                        gravity = Gravity.CENTER
+                        setTextColor(getColor(R.color.text_secondary))
+                    })
+                }, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
+                    marginEnd = dp(8)
+                })
+            }
+            tabContent.addView(grid)
+            return
+        }
         val entries = when (selectedTab) {
-            "Подарки 🚀" -> listOf("🚀")
-            "Медиа" -> listOf("🖼️  Фото", "🎞️  Видео", "🎥  Кружок")
             "Файлы" -> listOf("📄  План встречи.pdf", "📦  app-debug.apk")
             else -> listOf("Ссылка на профиль", "GitHub")
-        }
-        if (selectedTab == "Подарки 🚀") {
-            val card = TextView(this).apply {
-                text = entries.first()
-                textSize = 54f
-                gravity = Gravity.CENTER
-                background = rounded(getColor(R.color.block), 20)
-                layoutParams = LinearLayout.LayoutParams(dp(132), dp(142))
-                setOnClickListener { showGiftSheet() }
-            }
-            tabContent.addView(card)
-            return
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -166,7 +183,6 @@ class PrivateChatProfileActivity : AppCompatActivity() {
 
     private fun showMore(anchor: View) {
         android.widget.PopupMenu(this, anchor).apply {
-            menu.add("Поиск").setOnMenuItemClickListener { toast("Поиск по переписке"); true }
             menu.add("Очистить историю").setOnMenuItemClickListener {
                 showConfirm("Очистить историю чата?", "Сообщения останутся только в демонстрационном прототипе.")
                 true
@@ -178,11 +194,6 @@ class PrivateChatProfileActivity : AppCompatActivity() {
             menu.add("Пожаловаться").setOnMenuItemClickListener { toast("Жалоба отправлена (демо)"); true }
             show()
         }
-    }
-
-    private fun showGiftSheet() = showSheet("Подарки") {
-        addView(infoRow("🚀", "Ракета", "Открытка · демонстрационный подарок"))
-        addView(infoRow("🎁", "Отправить подарок", "Покупка подарков появится позже"))
     }
 
     private fun showConfirm(title: String, message: String) {

@@ -34,10 +34,10 @@ class ChatsActivity : AppCompatActivity() {
     private lateinit var chatsList: LinearLayout
     private lateinit var searchInput: EditText
     private val chats = mutableListOf(
-        ChatPreview("Мария Лебедева", "Личные", "Ты: Тогда увидимся после работы!", "10:42", "МЛ", 2),
+        ChatPreview("Мария Лебедева", "Личные", "Ты: Тогда увидимся после работы!", "10:42", "МЛ", 2, pinned = true),
         ChatPreview("Соседи · беседа", "Беседа", "Илья: Кто заберёт посылку?", "10:18", "С", 4),
         ChatPreview("Городские новости", "Канал", "Перекрытие улицы в субботу", "09:56", "ГН", 0),
-        ChatPreview("Александр Воронов", "Личные", "Отправил фотографию", "Вчера", "АВ", 0),
+        ChatPreview("Александр Воронов", "Личные", "Отправил фотографию", "Вчера", "АВ", 0, pinned = true),
         ChatPreview("Книжный клуб", "Беседа", "Анна: Книга уже у меня", "Вчера", "КК", 1),
         ChatPreview("Музыкальный клуб", "Канал", "Новый плейлист недели", "Пн", "♫", 0),
         ChatPreview("Екатерина Смирнова", "Личные", "Спасибо большое 🙂", "Вс", "ЕС", 0),
@@ -80,7 +80,7 @@ class ChatsActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        findViewById<Button>(R.id.chatsMenuButton).setOnClickListener { showHeaderMenu(it) }
+        findViewById<ImageButton>(R.id.chatsMenuButton).setOnClickListener { showHeaderMenu(it) }
         findViewById<ImageButton>(R.id.createChatButton).setOnClickListener { showCreateOptions() }
 
         // Отмечаем текущий пункт и переключаемся между существующими основными экранами.
@@ -370,6 +370,10 @@ class ChatsActivity : AppCompatActivity() {
         val titleLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val title = TextView(this).apply {
             text = (if (chat.favorite) "★ " else "") +
@@ -384,16 +388,29 @@ class ChatsActivity : AppCompatActivity() {
         val timeColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                dp(56),
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(6) }
         }
         timeColumn.addView(TextView(this).apply {
             text = chat.time
             textSize = 12f
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            isSingleLine = true
             setTextColor(getColor(R.color.text_secondary))
         })
         timeColumn.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.ic_chat_pinned)
             visibility = if (chat.pinned) View.VISIBLE else View.GONE
-            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14))
+            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
+                gravity = Gravity.END
+                topMargin = dp(2)
+            }
             contentDescription = if (chat.pinned) "Закреплённый чат" else null
         })
         titleLine.addView(title)
@@ -418,7 +435,7 @@ class ChatsActivity : AppCompatActivity() {
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(getColor(R.color.on_accent))
                 setBackgroundResource(R.drawable.bg_chat_unread)
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) }
             }
             row.addView(unread)
         }

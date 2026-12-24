@@ -20,49 +20,46 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <Button
+        <ImageButton
             android:id="@+id/channelProfileBack"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Назад"
-            app:icon="@drawable/ic_action_back"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:backgroundTint="@color/surface_secondary" />
+            android:padding="13dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_back"
+            app:tint="@color/text_primary" />
 
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <Button
+        <ImageButton
             android:id="@+id/channelProfileEdit"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Редактировать канал"
-            app:icon="@drawable/ic_action_edit"
-            app:iconTint="@color/text_primary"
-            app:iconSize="20dp"
-            app:backgroundTint="@color/surface_secondary" />
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_edit"
+            app:tint="@color/text_primary" />
 
-        <Button
+        <ImageButton
             android:id="@+id/channelProfileMore"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Действия канала"
-            app:icon="@drawable/ic_action_more"
-            app:iconTint="@color/text_primary"
-            app:iconSize="20dp"
-            app:backgroundTint="@color/surface_secondary" />
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_more"
+            app:tint="@color/text_primary" />
     </LinearLayout>
 
     <!-- Прокручиваемая карточка канала и его разделы. -->

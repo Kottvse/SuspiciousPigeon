@@ -1,19 +1,30 @@
 package com.kottvse.suspiciouspigeon.chats
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.net.Uri
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,34 +48,59 @@ class GroupSettingsActivity : AppCompatActivity() {
 
     private data class Tab(val title: String, val icon: String = "")
 
+    private val avatarPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            getSharedPreferences("group_profile", MODE_PRIVATE)
+                .edit()
+                .putString("avatar_uri_$groupName", uri.toString())
+                .apply()
+            applyAvatarImage(uri)
+        }
+    }
+
     private val members = mutableListOf(
-        Member("Ярослав Колмогорцев", "Я", "в сети", admin = true),
-        Member("Физик, Ядерщик, Электрик", "Ф", "был(а) вчера в 9:05", admin = true),
-        Member("Черный рынок", "Ч", "был(а) недавно"),
-        Member("Дачный Смотритель", "Д", "имеет доступ к сообщениям"),
-        Member("Криминальная ворона", "К", "имеет доступ к сообщениям"),
-        Member("My pet", "M", "не имеет доступа к сообщениям")
+        Member("Ярослав Колмогорцев", "ЯК", "в сети", admin = true),
+        Member("Александр Воронов", "АВ", "был(а) вчера в 9:05", admin = true),
+        Member("Мария Лебедева", "МЛ", "был(а) недавно"),
+        Member("Илья Петров", "ИП", "в сети"),
+        Member("Анна Смирнова", "АС", "был(а) недавно"),
+        Member("Екатерина Смирнова", "ЕС", "была вчера")
     )
     private val tabs = listOf("Участники", "Медиа", "Файлы", "Ссылки", "Музыка", "Голосовые", "GIF")
-    private val permissionNames = listOf(
-        "Текстовые сообщения", "Фото и видео", "Стикеры и GIF", "Файлы",
-        "Голосовые сообщения", "Видеосообщения", "Опросы", "Предпросмотр ссылок", "Реакции"
+    private val permissionQuestions = listOf(
+        "Кто может приглашать в чат",
+        "Кто может редактировать информацию чата",
+        "Кто может редактировать закреплённое сообщение",
+        "Кто может отправлять массовые упоминания",
+        "Кто может видеть ссылку на чат",
+        "Кто может начинать групповые звонки",
+        "Кто может назначать администраторов",
+        "Кто может исключать участников чата"
+    )
+    private val permissionChoices = listOf(
+        "Только создатель",
+        "Создатель и администраторы",
+        "Все участники"
     )
     private var groupName = "Соседи"
     private var description = "Обсуждаем планы и делимся новостями."
     private var selectedTab = "Участники"
     private var isMuted = false
     private var isEditing = false
-    private var historyVisible = false
     private var slowMode = "Нет"
-    private var activePermissionCount = permissionNames.size
     private lateinit var root: View
     private lateinit var profileContent: LinearLayout
     private lateinit var editContent: LinearLayout
     private lateinit var toolbarTitle: TextView
     private lateinit var nameInput: EditText
     private lateinit var descriptionInput: EditText
-    private lateinit var editButton: Button
+    private lateinit var editButton: ImageButton
     private lateinit var saveButton: Button
     private lateinit var heroName: TextView
     private lateinit var memberCount: TextView
@@ -98,12 +134,13 @@ class GroupSettingsActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.groupHeroAvatar).text = avatar
         findViewById<TextView>(R.id.groupEditAvatar).text = avatar
-        findViewById<Button>(R.id.groupSettingsBack).setOnClickListener { finish() }
-        findViewById<Button>(R.id.groupMoreButton).setOnClickListener { showMoreMenu(it) }
-        findViewById<Button>(R.id.groupAddParticipants).setOnClickListener { showAddParticipants() }
-        findViewById<TextView>(R.id.groupChoosePhoto).setOnClickListener {
-            toast("Выбор фотографии доступен после подключения профиля")
-        }
+        getSharedPreferences("group_profile", MODE_PRIVATE)
+            .getString("avatar_uri_$groupName", null)
+            ?.let(Uri::parse)
+            ?.let { applyAvatarImage(it) }
+        findViewById<ImageButton>(R.id.groupSettingsBack).setOnClickListener { finish() }
+        findViewById<ImageButton>(R.id.groupMoreButton).setOnClickListener { showMoreMenu(it) }
+        findViewById<TextView>(R.id.groupEditAvatar).setOnClickListener { showAvatarActions() }
         editButton.setOnClickListener { showEditor() }
         saveButton.setOnClickListener { saveEditor() }
         renderAll()
@@ -127,10 +164,8 @@ class GroupSettingsActivity : AppCompatActivity() {
     private fun renderQuickActions() {
         quickActions.removeAllViews()
         val actions = listOf(
-            Triple("●", "Чат", { finish() }),
-            Triple(if (isMuted) "♩" else "♫", if (isMuted) "Без звука" else "Звук", { toggleSound() }),
-            Triple("▥", "Видеочат", { toast("Видеочат появится после подключения сервера") }),
-            Triple("⇥", "Покинуть", { confirmLeave() })
+            Triple(if (isMuted) "♩" else "♫", "Уведомления", { toggleSound() }),
+            Triple("＋", "Добавить участников", { showAddParticipants() })
         )
         actions.forEach { (icon, label, action) ->
             val card = LinearLayout(this).apply {
@@ -259,37 +294,16 @@ class GroupSettingsActivity : AppCompatActivity() {
     // Редактирование профиля группы и переходы к отдельным настройкам.
     private fun renderSettingsRows() {
         settingsRows.removeAllViews()
-        val rows = listOf(
-            Triple("◷", "История чата", if (historyVisible) "Видна" else "Скрыта"),
-            Triple("◉", "Оформление", "По умолчанию"),
-            Triple("♡", "Реакции", "Все"),
-            Triple("⚿", "Разрешения", "$activePermissionCount/${permissionNames.size}"),
-            Triple("↗", "Пригласительные ссылки", "1"),
-            Triple("✧", "Администраторы", members.count { it.admin }.toString()),
-            Triple("♙", "Участники", members.size.toString()),
-            Triple("⌁", "Статистика", "Демо"),
-            Triple("▤", "Недавние действия", "За 48 часов")
-        )
-        rows.forEachIndexed { index, (icon, title, summary) ->
-            settingsRows.addView(settingRow(icon, title, summary) {
-                when (title) {
-                    "История чата" -> showHistoryOptions()
-                    "Оформление" -> chooseFromSheet(title, listOf("По умолчанию", "Светлая", "Тёмная", "Оранжевая"))
-                    "Реакции" -> showReactions()
-                    "Разрешения" -> showPermissions()
-                    "Пригласительные ссылки" -> showInviteLinks()
-                    "Администраторы" -> showAdministrators()
-                    "Участники" -> {
-                        isEditing = false
-                        selectedTab = "Участники"
-                        renderAll()
-                        findViewById<ScrollView>(R.id.groupSettingsScroll).smoothScrollTo(0, dp(330))
-                    }
-                    "Статистика" -> showStatistics()
-                    else -> showRecentActions()
+        val preferences = getSharedPreferences("group_permissions_$groupName", MODE_PRIVATE)
+        permissionQuestions.forEachIndexed { index, question ->
+            val selected = preferences.getString(question, permissionChoices[1]) ?: permissionChoices[1]
+            settingsRows.addView(settingRow("⚿", question, selected) {
+                chooseFromSheet(question, permissionChoices) { choice ->
+                    preferences.edit().putString(question, choice).apply()
+                    renderSettingsRows()
                 }
             })
-            if (index < rows.lastIndex) settingsRows.addView(divider())
+            if (index < permissionQuestions.lastIndex) settingsRows.addView(divider())
         }
     }
 
@@ -299,6 +313,59 @@ class GroupSettingsActivity : AppCompatActivity() {
         descriptionInput.setText(description)
         renderAll()
         findViewById<ScrollView>(R.id.groupSettingsScroll).smoothScrollTo(0, 0)
+    }
+
+    private fun applyAvatarImage(uri: Uri) {
+        val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+        val source = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return
+        val cropSize = minOf(source.width, source.height)
+        val left = (source.width - cropSize) / 2
+        val top = (source.height - cropSize) / 2
+        val output = Bitmap.createBitmap(cropSize, cropSize, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val circle = Path().apply {
+            addOval(RectF(0f, 0f, cropSize.toFloat(), cropSize.toFloat()), Path.Direction.CW)
+        }
+        canvas.clipPath(circle)
+        canvas.drawBitmap(
+            source,
+            Rect(left, top, left + cropSize, top + cropSize),
+            Rect(0, 0, cropSize, cropSize),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
+        source.recycle()
+        listOf<Int>(R.id.groupEditAvatar, R.id.groupHeroAvatar).forEach { id ->
+            findViewById<TextView>(id).apply {
+                text = ""
+                background = BitmapDrawable(resources, output)
+            }
+        }
+    }
+
+    private fun showAvatarActions() {
+        showItemSheet("Фотография беседы") {
+            addView(sheetButton("Загрузить фотографию") {
+                avatarPicker.launch(arrayOf("image/*"))
+            })
+            addView(sheetButton("Удалить фотографию", destructive = true) {
+                val initials = groupName.split(" ").take(2)
+                    .mapNotNull { it.firstOrNull()?.toString() }
+                    .joinToString("")
+                listOf<Int>(R.id.groupEditAvatar, R.id.groupHeroAvatar).forEach { id ->
+                    findViewById<TextView>(id).apply {
+                        text = initials
+                        background = getDrawable(R.drawable.bg_avatar)
+                    }
+                }
+                getSharedPreferences("group_profile", MODE_PRIVATE)
+                    .edit()
+                    .remove("avatar_uri_$groupName")
+                    .apply()
+                toast("Фотография беседы удалена")
+            })
+        }
     }
 
     private fun saveEditor() {
@@ -329,49 +396,6 @@ class GroupSettingsActivity : AppCompatActivity() {
         menu.show()
     }
 
-    private fun showHistoryOptions() {
-        chooseFromSheet("История чата для новых участников", listOf("Видна", "Скрыта")) { choice ->
-            historyVisible = choice == "Видна"
-            renderSettingsRows()
-        }
-    }
-
-    private fun showPermissions() {
-        val dialog = styledSheet("Разрешения участников")
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(4), dp(20), dp(16))
-        }
-        var allowedCount = activePermissionCount
-        permissionNames.forEach { label ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(5), 0, dp(5))
-            }
-            row.addView(TextView(this).apply {
-                text = label
-                textSize = 14f
-                setTextColor(getColor(R.color.text_primary))
-            }, LinearLayout.LayoutParams(0, dp(44), 1f))
-            val toggle = Switch(this).apply {
-                isChecked = true
-                setOnCheckedChangeListener { _, checked ->
-                    allowedCount += if (checked) 1 else -1
-                }
-            }
-            row.addView(toggle)
-            content.addView(row)
-        }
-        content.addView(sheetButton("Сохранить") {
-            activePermissionCount = allowedCount
-            dialog.dismiss()
-            renderSettingsRows()
-            toast("Права участников сохранены")
-        })
-        dialog.setContentView(content)
-        dialog.show()
-    }
 
     private fun showInviteLinks() {
         val dialog = styledSheet("Пригласительные ссылки")
@@ -449,8 +473,7 @@ class GroupSettingsActivity : AppCompatActivity() {
                 renderAll()
                 toast(if (member.admin) "Права администратора выданы" else "Права администратора сняты")
             })
-            addView(sheetButton("Изменить разрешения") { showPermissions() })
-            addView(sheetButton("Удалить из группы", destructive = true) {
+                addView(sheetButton("Удалить из группы", destructive = true) {
                 members.remove(member)
                 renderAll()
                 toast("Участник удалён из беседы")

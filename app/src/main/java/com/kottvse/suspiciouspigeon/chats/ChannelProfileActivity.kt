@@ -3,6 +3,7 @@ package com.kottvse.suspiciouspigeon.chats
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.app.Dialog
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -29,22 +31,30 @@ class ChannelProfileActivity : AppCompatActivity() {
         const val EXTRA_AVATAR = "channel_profile_avatar"
     }
 
-    private data class QuickAction(val icon: String, val label: String, val run: () -> Unit)
+    private data class Subscriber(val name: String, var role: String, val status: String)
     private data class ManagementRow(val icon: String, val title: String, val value: String, val run: () -> Unit)
 
-    private val tabs = listOf("Подарки 🎂", "Медиа", "Ссылки", "Опросы")
-    private var selectedTab = "Подарки 🎂"
+    private val tabs = listOf("Медиа", "Ссылки", "Опросы")
+    private var selectedTab = "Медиа"
     private var channelName = "Логово дачника 🎮"
     private var avatarText = "ЛД"
     private var description = "Разработчик Python ботов для социальных сетей ВКонтакте и Telegram, начинающий разработчик модов Minecraft Forge, а также автор игровых проектов."
     private val publicLink = "t.me/dachny_corporate"
-    private var notificationsEnabled = true
+    private val subscribers = mutableListOf(
+        Subscriber("Tester", "Участник", "с 16 мар. в 6:37 AM"),
+        Subscriber("Олег", "Участник", "с 15 мар. в 3:32 PM"),
+        Subscriber("Юра лентяй", "Редактор", "с 18 февр. в 6:22 PM"),
+        Subscriber("Лучший Работник", "Участник", "с 17 февр. в 5:33 PM"),
+        Subscriber("Черный рынок", "Администратор", "с 26 февр. в 8:19 PM"),
+        Subscriber("Ярослав Колмогорцев", "Владелец", "в сети")
+    )
     private var isEditing = false
     private lateinit var actions: LinearLayout
     private lateinit var details: LinearLayout
     private lateinit var management: LinearLayout
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabContent: LinearLayout
+    private var subscriberDialog: BottomSheetDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,9 +71,9 @@ class ChannelProfileActivity : AppCompatActivity() {
         tabStrip = findViewById(resourceId("channelProfileTabs"))
         tabContent = findViewById(resourceId("channelProfileTabContent"))
 
-        findViewById<Button>(resourceId("channelProfileBack")).setOnClickListener { finish() }
-        findViewById<Button>(resourceId("channelProfileEdit")).setOnClickListener { showEditor() }
-        findViewById<Button>(resourceId("channelProfileMore")).setOnClickListener { showMore(it) }
+        findViewById<ImageButton>(resourceId("channelProfileBack")).setOnClickListener { finish() }
+        findViewById<ImageButton>(resourceId("channelProfileEdit")).setOnClickListener { showEditor() }
+        findViewById<ImageButton>(resourceId("channelProfileMore")).setOnClickListener { showMore(it) }
         findViewById<Button>(resourceId("channelProfileSubscribe")).setOnClickListener {
             if (isEditing) saveEditor() else finish()
         }
@@ -77,8 +87,8 @@ class ChannelProfileActivity : AppCompatActivity() {
             if (isEditing) "Редактирование канала" else "публичный канал"
         findViewById<Button>(resourceId("channelProfileSubscribe")).text =
             if (isEditing) "Сохранить" else "Открыть канал"
-        findViewById<Button>(resourceId("channelProfileEdit")).visibility = if (isEditing) View.GONE else View.VISIBLE
-        findViewById<Button>(resourceId("channelProfileMore")).visibility = if (isEditing) View.GONE else View.VISIBLE
+        findViewById<ImageButton>(resourceId("channelProfileEdit")).visibility = if (isEditing) View.GONE else View.VISIBLE
+        findViewById<ImageButton>(resourceId("channelProfileMore")).visibility = if (isEditing) View.GONE else View.VISIBLE
         renderActions()
         renderDetails()
         renderManagement()
@@ -88,38 +98,7 @@ class ChannelProfileActivity : AppCompatActivity() {
 
     private fun renderActions() {
         actions.removeAllViews()
-        listOf(
-            QuickAction("▥", "Трансляция") { toast("Трансляция появится после подключения сервера") },
-            QuickAction(if (notificationsEnabled) "♫" else "♩", "Звук") {
-                notificationsEnabled = !notificationsEnabled
-                renderActions()
-                toast(if (notificationsEnabled) "Уведомления включены" else "Уведомления выключены")
-            },
-            QuickAction("●", "Обсуждение") { toast("Канал не связан с беседой в демо") },
-            QuickAction("⊕", "Новая история") { toast("Истории канала доступны после подключения сервера") }
-        ).forEach { (icon, label, action) ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = rounded(getColor(R.color.block), 20)
-                setPadding(dp(3), dp(8), dp(3), dp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { action() }
-            }
-            card.addView(TextView(this).apply {
-                text = icon; textSize = 25f; gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.text_primary))
-            })
-            card.addView(TextView(this).apply {
-                text = label; textSize = 11f; gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(getColor(R.color.text_primary))
-            })
-            actions.addView(card, LinearLayout.LayoutParams(0, dp(76), 1f).apply {
-                marginStart = dp(3); marginEnd = dp(3)
-            })
-        }
+        actions.visibility = View.GONE
     }
 
     private fun renderDetails() {
@@ -148,12 +127,7 @@ class ChannelProfileActivity : AppCompatActivity() {
             text = "Ссылка-приглашение"; textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
         })
-        linkRow.addView(linkLabels, LinearLayout.LayoutParams(0, -2, 1f))
-        linkRow.addView(TextView(this).apply {
-            text = "▦"; textSize = 26f; gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.text_primary))
-            setOnClickListener { showQr() }
-        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        linkRow.addView(linkLabels, LinearLayout.LayoutParams(-1, -2))
         linkRow.setOnClickListener { showInviteLinks() }
         details.addView(linkRow)
     }
@@ -162,12 +136,10 @@ class ChannelProfileActivity : AppCompatActivity() {
         management.removeAllViews()
         listOf(
             ManagementRow("♙", "Подписчики", "58") { showSubscribers() },
-            ManagementRow("✧", "Администраторы", "1") { showAdministrators() },
-            ManagementRow("Ⓢ", "Баланс", "⭐ 13") { showBalance() },
             ManagementRow("☷", "Настройки канала", "") { showSettings() }
         ).forEachIndexed { index, (icon, title, value, action) ->
             management.addView(managementRow(icon, title, value, action))
-            if (index < 3) management.addView(divider())
+            if (index < 1) management.addView(divider())
         }
     }
 
@@ -188,32 +160,10 @@ class ChannelProfileActivity : AppCompatActivity() {
 
     private fun renderTabContent() {
         tabContent.removeAllViews()
-        val cards = when {
-            selectedTab.startsWith("Подарки") -> listOf("🎂", "🎁", "🌟")
-            selectedTab == "Медиа" -> listOf("🖼️  Обложка канала", "🎞️  История канала", "🖼️  Макет приложения")
-            selectedTab == "Ссылки" -> listOf("GitHub · SuspiciousPigeon", publicLink, "Сайт проекта")
+        val cards = when (selectedTab) {
+            "Медиа" -> listOf("🖼️  Обложка канала", "🎞️  История канала", "🖼️  Макет приложения")
+            "Ссылки" -> listOf("GitHub · SuspiciousPigeon", publicLink, "Сайт проекта")
             else -> listOf("Опрос · Какую тему выбрать?", "Опрос · Время встречи")
-        }
-        if (selectedTab.startsWith("Подарки")) {
-            val buttons = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            buttons.addView(chip("Все подарки", true) { toast("Показаны все подарки") })
-            buttons.addView(chip("＋ Добавить коллекцию", false) { toast("Коллекция создана (демо)") })
-            tabContent.addView(buttons)
-            cards.forEach { gift ->
-                tabContent.addView(TextView(this).apply {
-                    text = gift; gravity = Gravity.CENTER
-                    textSize = 54f
-                    background = rounded(getColor(R.color.block), 20)
-                    layoutParams = LinearLayout.LayoutParams(-1, dp(140)).apply {
-                        topMargin = dp(10)
-                    }
-                    setOnClickListener { toast("Подарок канала (демо)") }
-                })
-            }
-            return
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -289,82 +239,217 @@ class ChannelProfileActivity : AppCompatActivity() {
 
     private fun showMore(anchor: View) {
         val popup = PopupMenu(this, anchor)
-        popup.menu.add("Автоудаление").setOnMenuItemClickListener { choose("Автоудаление", listOf("Выключено", "1 день", "1 неделя", "1 месяц")); true }
-        popup.menu.add("Начать трансляцию").setOnMenuItemClickListener { toast("Трансляция появится позже"); true }
-        popup.menu.add("Статистика").setOnMenuItemClickListener { showStatistics(); true }
-        popup.menu.add("Архив историй").setOnMenuItemClickListener { toast("Архив историй пока пуст"); true }
         popup.menu.add("Поделиться").setOnMenuItemClickListener { shareChannel(); true }
-        popup.menu.add("Отправить подарок").setOnMenuItemClickListener { toast("Подарок отправлен (демо)"); true }
-        popup.menu.add("Просмотреть обсуждение").setOnMenuItemClickListener { toast("К беседе можно подключиться в настройках канала"); true }
-        popup.menu.add("Создать ярлык").setOnMenuItemClickListener { toast("Ярлык канала создан (демо)"); true }
         popup.menu.add("Покинуть канал").setOnMenuItemClickListener { confirmAction("Покинуть канал?") { finish() }; true }
         popup.menu.add("Удалить канал").setOnMenuItemClickListener { confirmAction("Удалить канал?") { finish() }; true }
         popup.show()
     }
 
-    private fun showSettings() = showSheet("Настройки канала") {
-        addView(settingOption("Тип канала", "Публичный") {
-            choose("Тип канала", listOf("Публичный", "Частный"))
-        })
-        addView(settingOption("Обсуждение", "Не подключено") {
-            toast("Выберите беседу для обсуждения (демо)")
-        })
-        addView(settingOption("Подписывать сообщения", "Выключено") {
-            choose("Подпись сообщений", listOf("Выключено", "Имя администратора"))
-        })
-        addView(settingOption("Автоперевод сообщений", "Выключен") { toast("Настройка перевода (демо)") })
-        addView(settingOption("Реакции", "74") { choose("Реакции", listOf("Все", "Только выбранные", "Выключены")) })
-        addView(settingOption("Приветствие", "Выключено") { toast("Приветствие (демо)") })
-        addView(settingOption("Недавние действия", "") { showRecentActions() })
-    }
-
-    private fun showSubscribers() = showSheet("Подписчики · 58") {
-        addView(actionRow("＋", "Добавить подписчиков", "") { toast("Выберите контакты для приглашения") })
-        addView(actionRow("↗", "Пригласить по ссылке", "") { showInviteLinks() })
-        listOf("Tester", "Олег", "Юра лентяй", "Лучший Работник", "Черный рынок", "Ярослав Колмогорцев")
-            .forEachIndexed { index, name ->
-                addView(actionRow(name.take(1), name, if (index == 5) "в сети" else "участник недавно") {
-                    toast("Подписчик: $name")
-                })
-            }
-    }
-
-    private fun showAdministrators() = showSheet("Администраторы") {
-        addView(actionRow("✧", "Добавить администратора", "") { toast("Выберите подписчика (демо)") })
-        addView(actionRow("ЛД", "Логово дачника", "Владелец") {})
-        addView(TextView(this@ChannelProfileActivity).apply {
-            text = "Вы можете назначать помощников для управления каналом."
-            setTextColor(getColor(R.color.text_secondary))
-            textSize = 13f
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        })
-        val sign = android.widget.Switch(this@ChannelProfileActivity).apply {
-            text = "Подписывать сообщения"
-            setTextColor(getColor(R.color.text_primary))
+    private fun showSettings() {
+        val dialog = Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.background))
         }
-        addView(sign)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(16), dp(8))
+        }
+        val back = ImageButton(this).apply {
+            background = getDrawable(R.drawable.bg_circle_surface)
+            setImageResource(R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.text_primary))
+            contentDescription = "Назад"
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setOnClickListener { dialog.dismiss() }
+        }
+        header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(TextView(this).apply {
+            text = "Настройки канала"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.text_primary))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(TextView(this).apply {
+            text = "Готово"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.navigation_active))
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(dp(56), dp(48)))
+        page.addView(header)
+
+        val scroll = android.widget.ScrollView(this).apply { clipToPadding = false }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(28))
+        }
+        fun section(title: String, rows: List<Triple<String, String, List<String>>>) {
+            body.addView(TextView(this).apply {
+                text = title.uppercase()
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(getColor(R.color.navigation_active))
+                setPadding(dp(4), dp(16), dp(4), dp(8))
+            })
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(getColor(R.color.block), 20)
+                clipToOutline = true
+            }
+            rows.forEachIndexed { index, (label, initial, options) ->
+                val valueView = TextView(this).apply {
+                    text = initial
+                    textSize = 13f
+                    gravity = Gravity.CENTER_VERTICAL
+                    setTextColor(getColor(R.color.navigation_active))
+                    setPadding(dp(12), 0, 0, 0)
+                }
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(13), dp(16), dp(13))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        val current = options.indexOf(valueView.text.toString()).coerceAtLeast(0)
+                        valueView.text = options[(current + 1) % options.size]
+                    }
+                }
+                row.addView(TextView(this).apply {
+                    text = label
+                    textSize = 15f
+                    setTextColor(getColor(R.color.text_primary))
+                })
+                row.addView(valueView, LinearLayout.LayoutParams(-1, dp(24)))
+                card.addView(row)
+                if (index < rows.lastIndex) card.addView(divider())
+            }
+            body.addView(card)
+        }
+        section("Канал", listOf(
+            Triple("Тип канала", "Публичный", listOf("Публичный", "Частный")),
+            Triple("Подписывать сообщения", "Выключено", listOf("Выключено", "Имя администратора")),
+            Triple("Автоперевод сообщений", "Выключен", listOf("Выключен", "Включен"))
+        ))
+        section("Сообщения", listOf(
+            Triple("Реакции", "Все", listOf("Все", "Выбранные", "Выключены")),
+            Triple("Приветствие", "Выключено", listOf("Выключено", "Включено"))
+        ))
+        section("Управление", listOf(
+            Triple("Недавние действия", "Доступны администраторам", listOf("Доступны администраторам", "Выключены"))
+        ))
+        scroll.addView(body)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(page)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setLayout(-1, -1)
     }
 
-    private fun showBalance() = showSheet("Баланс канала") {
-        addView(infoRow("⭐", "Доступно звёзд", "13"))
-        addView(actionRow("↗", "История операций", "Пока нет операций") { toast("История операций пуста") })
-        addView(actionButton("Вывести средства") { toast("Вывод средств появится позже") })
+    private fun showSubscribers() {
+        val dialog = BottomSheetDialog(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(getColor(R.color.background), 24)
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        content.addView(TextView(this).apply {
+            text = "Подписчики · 58"
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.text_primary))
+            setPadding(dp(4), dp(4), dp(4), dp(12))
+        })
+        content.addView(actionRow("＋", "Добавить пользователя", "") {
+            toast("Выберите пользователя для добавления")
+        })
+        subscribers.forEach { subscriber -> content.addView(subscriberRow(subscriber)) }
+        val scroll = android.widget.ScrollView(this).apply { addView(content) }
+        subscriberDialog?.dismiss()
+        subscriberDialog = dialog
+        dialog.setContentView(scroll)
+        dialog.show()
     }
 
-    private fun showStatistics() = showSheet("Статистика канала") {
-        addView(infoRow("♙", "Подписчики", "58"))
-        addView(infoRow("◉", "Просмотры за неделю", "8 420"))
-        addView(infoRow("↗", "Охват публикаций", "67%"))
-        addView(infoRow("♡", "Реакции", "312"))
+    private fun subscriberRow(subscriber: Subscriber): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(8), dp(6), dp(4), dp(6))
+        val avatar = TextView(this@ChannelProfileActivity).apply {
+            text = subscriber.name.take(1).uppercase()
+            gravity = Gravity.CENTER
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.avatar_foreground))
+            background = getDrawable(R.drawable.bg_avatar)
+        }
+        addView(avatar, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val labels = LinearLayout(this@ChannelProfileActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(6), 0)
+        }
+        labels.addView(TextView(this@ChannelProfileActivity).apply {
+            text = subscriber.name
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(getColor(R.color.text_primary))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        labels.addView(TextView(this@ChannelProfileActivity).apply {
+            text = "${subscriber.role} · ${subscriber.status}"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        val more = ImageButton(this@ChannelProfileActivity).apply {
+            background = getDrawable(R.drawable.bg_circle_surface)
+            setImageResource(R.drawable.ic_action_more)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.text_secondary))
+            contentDescription = "Действия: ${subscriber.name}"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            setOnClickListener { showSubscriberMenu(subscriber, this) }
+        }
+        addView(more, LinearLayout.LayoutParams(dp(40), dp(40)))
     }
 
-    private fun showRecentActions() = showSheet("Недавние действия") {
-        listOf("Опубликована запись · 10:34", "Добавлен подписчик · 09:18", "Изменено описание · Вчера")
-            .forEach { addView(infoRow("•", it, "")) }
+    private fun showSubscriberMenu(subscriber: Subscriber, anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Открыть профиль").setOnMenuItemClickListener {
+                toast("Профиль: ${subscriber.name}"); true
+            }
+            if (subscriber.role != "Владелец") {
+                menu.add(if (subscriber.role == "Редактор") "Снять права редактора" else "Назначить редактором")
+                    .setOnMenuItemClickListener {
+                        subscriber.role = if (subscriber.role == "Редактор") "Участник" else "Редактор"
+                        showSubscribers()
+                        true
+                    }
+                menu.add(if (subscriber.role == "Администратор") "Снять права администратора" else "Назначить администратором")
+                    .setOnMenuItemClickListener {
+                        subscriber.role = if (subscriber.role == "Администратор") "Участник" else "Администратор"
+                        showSubscribers()
+                        true
+                    }
+                menu.add("Удалить из канала").setOnMenuItemClickListener {
+                    subscribers.remove(subscriber)
+                    showSubscribers()
+                    true
+                }
+            }
+            show()
+        }
     }
 
     private fun showInviteLinks() = showSheet("Пригласительные ссылки") {
-        addView(infoRow("↗", "Публичная ссылка", publicLink))
+        addView(actionRow("↗", "Публичная ссылка", publicLink) { copy(publicLink); toast("Ссылка скопирована") })
         addView(actionButton("Скопировать") { copy(publicLink); toast("Ссылка скопирована") })
         addView(actionButton("Поделиться") { shareChannel() })
         addView(actionButton("Создать ссылку") {
@@ -377,15 +462,6 @@ class ChannelProfileActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.text_secondary))
             setPadding(dp(8), dp(12), dp(8), 0)
         })
-    }
-
-    private fun showQr() = showSheet("Публичная ссылка") {
-        addView(TextView(this@ChannelProfileActivity).apply {
-            text = "▦"; textSize = 86f; gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.text_primary))
-        })
-        addView(infoRow("↗", publicLink, "Ссылка на канал"))
-        addView(actionButton("Скопировать ссылку") { copy(publicLink); toast("Ссылка скопирована") })
     }
 
     private fun showSheet(title: String, fill: LinearLayout.() -> Unit) {
@@ -404,15 +480,6 @@ class ChannelProfileActivity : AppCompatActivity() {
         dialog.setContentView(body)
         dialog.show()
     }
-
-    private fun choose(title: String, options: List<String>) = showSheet(title) {
-        options.forEach { option ->
-            addView(actionButton(option) { toast("$title: $option") })
-        }
-    }
-
-    private fun settingOption(title: String, value: String, action: () -> Unit) =
-        actionRow("›", title, value, action)
 
     private fun managementRow(icon: String, title: String, value: String, action: () -> Unit) =
         actionRow(icon, title, value, action)
@@ -438,19 +505,6 @@ class ChannelProfileActivity : AppCompatActivity() {
             if (value.isNotEmpty()) addView(TextView(this@ChannelProfileActivity).apply {
                 text = value; textSize = 14f; setTextColor(getColor(R.color.navigation_active))
             })
-        }
-
-    private fun infoRow(icon: String, title: String, value: String): View =
-        actionRow(icon, title, value) {}
-
-    private fun chip(label: String, selected: Boolean, action: () -> Unit) =
-        TextView(this).apply {
-            text = label; gravity = Gravity.CENTER; textSize = 13f
-            typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            setTextColor(getColor(if (selected) R.color.text_primary else R.color.text_secondary))
-            background = rounded(getColor(R.color.block), 20)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            setOnClickListener { action() }
         }
 
     private fun actionButton(label: String, action: () -> Unit) =

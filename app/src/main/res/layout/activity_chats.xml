@@ -36,18 +36,16 @@
                 android:textColor="@color/text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
-            <Button
+            <ImageButton
                 android:id="@+id/chatsMenuButton"
-                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:minWidth="0dp"
-                android:text=""
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_circle_surface"
                 android:contentDescription="Меню чатов"
-                app:icon="@drawable/ic_action_more"
-                app:iconTint="@color/text_primary"
-                app:iconSize="20dp"
-                app:backgroundTint="@color/surface_secondary" />
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_action_more"
+                app:tint="@color/text_primary" />
         </LinearLayout>
 
         <EditText

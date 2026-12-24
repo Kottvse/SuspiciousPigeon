@@ -113,8 +113,22 @@ class ProfileActivity : AppCompatActivity() {
                 putExtra(ChatConversationActivity.EXTRA_AVATAR, intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1))
             })
         }
-        findViewById<Button>(R.id.profileCallButton).setOnClickListener {
-            toast("Звонок появится позже")
+        val friendButton = findViewById<Button>(resourceId("profileFriendButton"))
+        val friendKey = "friend_state_${findViewById<TextView>(R.id.profileTag).text}"
+        val friendPreferences = getSharedPreferences("profile_relationships", MODE_PRIVATE)
+        fun updateFriendLabel() {
+            friendButton.text = when (friendPreferences.getInt(friendKey, 0)) {
+                1 -> "Заявка отправлена"
+                2 -> "В друзьях"
+                else -> "Добавить в друзья"
+            }
+        }
+        updateFriendLabel()
+        friendButton.setOnClickListener {
+            val nextState = (friendPreferences.getInt(friendKey, 0) + 1) % 3
+            friendPreferences.edit().putInt(friendKey, nextState).apply()
+            updateFriendLabel()
+            if (nextState == 1) toast("Заявка в друзья отправлена")
         }
     }
 

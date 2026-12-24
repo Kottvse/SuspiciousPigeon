@@ -16,6 +16,7 @@
             android:id="@+id/editProfileBack"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:layout_marginEnd="12dp"
             android:background="@drawable/bg_circle_surface"
             android:contentDescription="@string/profile_back"
             android:padding="13dp"

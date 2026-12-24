@@ -20,36 +20,33 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <Button
+        <ImageButton
             android:id="@+id/privateProfileBack"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Назад"
-            app:icon="@drawable/ic_action_back"
-            app:iconTint="@color/text_primary"
-            app:iconSize="22dp"
-            app:backgroundTint="@color/surface_secondary" />
+            android:padding="13dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_back"
+            app:tint="@color/text_primary" />
 
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <Button
+        <ImageButton
             android:id="@+id/privateProfileMore"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:minWidth="0dp"
-            android:text=""
+            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Действия с контактом"
-            app:icon="@drawable/ic_action_more"
-            app:iconTint="@color/text_primary"
-            app:iconSize="20dp"
-            app:backgroundTint="@color/surface_secondary" />
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_action_more"
+            app:tint="@color/text_primary" />
     </LinearLayout>
 
     <!-- Прокручиваемые сведения и содержимое профиля. -->
@@ -60,7 +57,7 @@
         android:fillViewport="true"
         android:clipToPadding="false"
         app:layout_constraintTop_toBottomOf="@id/privateProfileToolbar"
-        app:layout_constraintBottom_toTopOf="@id/privateProfileGiftButton"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
@@ -100,7 +97,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="◉ был(а) недавно"
+                android:text="был(а) в сети сегодня"
                 android:textColor="@color/text_secondary"
                 android:textSize="15sp" />
 
@@ -113,7 +110,17 @@
                 android:gravity="center"
                 android:orientation="horizontal" />
 
-            <!-- Никнейм собеседника с прототипной кнопкой QR. -->
+            <Button
+                android:id="@+id/privateProfileOpenFull"
+                style="@style/Widget.SuspiciousPigeon.Button"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="12dp"
+                android:text="Открыть полный профиль"
+                android:textAllCaps="false"
+                android:textSize="14sp" />
+
+            <!-- Тег пользователя собеседника. -->
             <LinearLayout
                 android:id="@+id/privateProfileUsernameCard"
                 android:layout_width="match_parent"
@@ -138,34 +145,13 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Имя пользователя"
+                        android:text="Тег пользователя"
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/privateProfileQr"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:gravity="center"
-                    android:text="▦"
-                    android:textColor="@color/text_primary"
-                    android:textSize="28sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/privateProfileContactAction"
-                android:layout_width="match_parent"
-                android:layout_height="58dp"
-                android:layout_marginTop="18dp"
-                android:background="@drawable/bg_styled_dialog"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="18dp"
-                android:text="♙     Добавить в контакты"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <!-- Вкладки подарков и общих материалов. -->
+            <!-- Вкладки общих материалов переписки. -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="58dp"
@@ -190,16 +176,4 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Кнопка подарка закреплена у нижнего края, как на примере. -->
-    <Button
-        android:id="@+id/privateProfileGiftButton"
-        style="@style/Widget.SuspiciousPigeon.Button"
-        android:layout_width="wrap_content"
-        android:layout_height="54dp"
-        android:layout_marginBottom="14dp"
-        android:text="🎁  Отправить подарок"
-        android:textSize="15sp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

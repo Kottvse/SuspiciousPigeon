@@ -23,6 +23,7 @@
             style="@style/Widget.SuspiciousPigeon.CircleIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:layout_marginEnd="12dp"
             android:minWidth="0dp"
             android:text=""
             android:contentDescription="Назад к чатам"
