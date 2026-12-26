@@ -30,40 +30,26 @@
 
             <!-- Верхняя панель: возврат для чужого профиля и шестерёнка настроек своего. -->
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="58dp"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="14dp">
+                style="@style/ProfileToolbar"
+                android:layout_width="match_parent">
                 <ImageButton
+                    style="@style/ProfileToolbarIcon"
                     android:id="@+id/profileBackButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="16dp"
-                    android:background="@drawable/bg_circle_surface"
+                    android:layout_marginEnd="12dp"
                     android:contentDescription="@string/profile_back"
-                    android:padding="13dp"
-                    android:scaleType="centerInside"
                     android:src="@drawable/ic_action_back"
-                    app:tint="@color/text_primary"
                     android:visibility="gone" />
                 <TextView
+                    style="@style/ProfileToolbarTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/nav_profile"
-                    android:textColor="@color/text_primary"
-                    android:textSize="21sp"
-                    android:textStyle="bold" />
+                    android:text="@string/nav_profile" />
                 <ImageButton
+                    style="@style/ProfileToolbarIcon"
                     android:id="@+id/profileEditButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_circle_surface"
                     android:contentDescription="Редактировать профиль"
-                    android:padding="12dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_action_settings"
-                    app:tint="@color/text_primary" />
+                    android:src="@drawable/ic_action_settings" />
             </LinearLayout>
 
             <!-- Обложка формирует цветной фон профиля; аватар расположен поверх неё. -->
@@ -241,13 +227,29 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical">
                     <TextView
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:text="Бейджи"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/profileBadgesHelp"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_circle_surface"
+                        android:contentDescription="Что такое бейджи?"
+                        android:gravity="center"
+                        android:text="?"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
                     <TextView
                         android:id="@+id/profileBadgesEdit"
                         android:layout_width="34dp"
@@ -269,28 +271,18 @@
                         android:textColor="@color/navigation_active"
                         android:textSize="12sp" />
                 </LinearLayout>
-                <LinearLayout
-                    android:id="@+id/profileBadgeItem"
-                    android:layout_width="wrap_content"
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical">
-                    <ImageView
-                        android:id="@+id/profileBadgeImage"
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        android:src="@drawable/ic_badge_anniversary"
-                        android:contentDescription="Бейдж 8 лет вместе" />
-                    <TextView
-                        android:id="@+id/profileBadgeCaption"
+                    android:fillViewport="false"
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:id="@+id/profileBadgesList"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="8 лет вместе!"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
             </LinearLayout>
 
             <LinearLayout
@@ -307,13 +299,29 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical">
                     <TextView
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:text="Ачивки"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/profileAchievementsHelp"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_circle_surface"
+                        android:contentDescription="Что такое ачивки?"
+                        android:gravity="center"
+                        android:text="?"
+                        android:textColor="@color/navigation_active"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
                     <TextView
                         android:id="@+id/profileAchievementsEdit"
                         android:layout_width="34dp"
@@ -338,7 +346,7 @@
                 <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:scrollbars="none">
                     <LinearLayout
                         android:id="@+id/profileAchievementsList"
@@ -415,6 +423,8 @@
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="12dp"
                 android:orientation="vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:background="@drawable/bg_styled_dialog"
                 android:padding="14dp">
                 <LinearLayout
@@ -435,10 +445,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:orientation="vertical">
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:baselineAligned="false"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:orientation="horizontal">
                         <TextView
                             android:id="@+id/profileViewsTile"
@@ -468,6 +483,10 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        android:layout_marginBottom="12dp"
+                        android:baselineAligned="false"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:orientation="horizontal">
                         <TextView
                             android:id="@+id/profilePostsCount"
@@ -475,7 +494,7 @@
                             android:layout_width="0dp"
                             android:layout_height="96dp"
                             android:layout_weight="1"
-                            android:text="☏\nПосты\n12" />
+                            android:text="☏\nПубликации\n3" />
                         <TextView
                             android:id="@+id/profileCommentsTile"
                             style="@style/ProfileStatTile"

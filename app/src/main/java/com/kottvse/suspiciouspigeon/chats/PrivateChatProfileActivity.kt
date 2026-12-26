@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.showProfileContent
 
 // Профиль собеседника открывается из верхней части личного диалога.
 class PrivateChatProfileActivity : AppCompatActivity() {
@@ -200,38 +201,25 @@ class PrivateChatProfileActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(getColor(R.color.background), 24)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setPadding(dp(20), 0, dp(20), dp(20))
         }
         body.addView(TextView(this).apply {
-            text = title; textSize = 18f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-        })
-        body.addView(TextView(this).apply {
-            text = message; textSize = 14f
+            text = message
+            textSize = 14f
             setTextColor(getColor(R.color.text_secondary))
-            setPadding(0, dp(10), 0, dp(18))
+            setPadding(0, 0, 0, dp(18))
         })
         body.addView(actionButton("Понятно") { dialog.dismiss() })
-        dialog.setContentView(body)
-        dialog.show()
+        dialog.showProfileContent(title, body)
     }
 
     private fun showSheet(title: String, fill: LinearLayout.() -> Unit) {
-        val dialog = BottomSheetDialog(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(getColor(R.color.background), 24)
-            setPadding(dp(20), dp(16), dp(20), dp(20))
+            setPadding(dp(20), 0, dp(20), dp(20))
+            fill()
         }
-        body.addView(TextView(this).apply {
-            text = title; textSize = 19f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, 0, 0, dp(12))
-        })
-        body.fill()
-        dialog.setContentView(body)
-        dialog.show()
+        BottomSheetDialog(this).showProfileContent(title, body)
     }
 
     private fun infoRow(icon: String, label: String, value: String): View =

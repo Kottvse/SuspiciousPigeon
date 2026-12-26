@@ -3,7 +3,7 @@ package com.kottvse.suspiciouspigeon.chats
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.app.Dialog
+import com.kottvse.suspiciouspigeon.ui.ProfilePageDialog
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.showProfileContent
 
 // Экран профиля и управления каналом, отдельно от его публикаций.
 class ChannelProfileActivity : AppCompatActivity() {
@@ -246,43 +247,7 @@ class ChannelProfileActivity : AppCompatActivity() {
     }
 
     private fun showSettings() {
-        val dialog = Dialog(this)
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.background))
-        }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(16), dp(8))
-        }
-        val back = ImageButton(this).apply {
-            background = getDrawable(R.drawable.bg_circle_surface)
-            setImageResource(R.drawable.ic_action_back)
-            imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.text_primary))
-            contentDescription = "Назад"
-            setPadding(dp(13), dp(13), dp(13), dp(13))
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            setOnClickListener { dialog.dismiss() }
-        }
-        header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(TextView(this).apply {
-            text = "Настройки канала"
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(TextView(this).apply {
-            text = "Готово"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.navigation_active))
-            setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(56), dp(48)))
-        page.addView(header)
-
+        val dialog = ProfilePageDialog(this, "Настройки канала", "Готово")
         val scroll = android.widget.ScrollView(this).apply { clipToPadding = false }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -298,7 +263,7 @@ class ChannelProfileActivity : AppCompatActivity() {
             })
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(getColor(R.color.block), 20)
+                setBackgroundResource(R.drawable.bg_styled_dialog)
                 clipToOutline = true
             }
             rows.forEachIndexed { index, (label, initial, options) ->
@@ -343,36 +308,22 @@ class ChannelProfileActivity : AppCompatActivity() {
             Triple("Недавние действия", "Доступны администраторам", listOf("Доступны администраторам", "Выключены"))
         ))
         scroll.addView(body)
-        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        dialog.setContentView(page)
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.show()
-        dialog.window?.setLayout(-1, -1)
+        dialog.showContent(scroll)
     }
 
     private fun showSubscribers() {
         val dialog = BottomSheetDialog(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(getColor(R.color.background), 24)
-            setPadding(dp(18), dp(18), dp(18), dp(24))
+            setPadding(dp(20), 0, dp(20), dp(20))
         }
-        content.addView(TextView(this).apply {
-            text = "Подписчики · 58"
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(dp(4), dp(4), dp(4), dp(12))
-        })
         content.addView(actionRow("＋", "Добавить пользователя", "") {
             toast("Выберите пользователя для добавления")
         })
         subscribers.forEach { subscriber -> content.addView(subscriberRow(subscriber)) }
-        val scroll = android.widget.ScrollView(this).apply { addView(content) }
         subscriberDialog?.dismiss()
         subscriberDialog = dialog
-        dialog.setContentView(scroll)
-        dialog.show()
+        dialog.showProfileContent("Подписчики · 58", content)
     }
 
     private fun subscriberRow(subscriber: Subscriber): View = LinearLayout(this).apply {
@@ -465,20 +416,12 @@ class ChannelProfileActivity : AppCompatActivity() {
     }
 
     private fun showSheet(title: String, fill: LinearLayout.() -> Unit) {
-        val dialog = BottomSheetDialog(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(getColor(R.color.background), 24)
-            setPadding(dp(18), dp(16), dp(18), dp(20))
+            setPadding(dp(20), 0, dp(20), dp(20))
+            fill()
         }
-        body.addView(TextView(this).apply {
-            text = title; textSize = 19f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(dp(4), 0, dp(4), dp(12))
-        })
-        body.fill()
-        dialog.setContentView(body)
-        dialog.show()
+        BottomSheetDialog(this).showProfileContent(title, body)
     }
 
     private fun managementRow(icon: String, title: String, value: String, action: () -> Unit) =

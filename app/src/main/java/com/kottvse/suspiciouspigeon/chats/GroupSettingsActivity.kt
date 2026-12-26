@@ -31,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
+import com.kottvse.suspiciouspigeon.ui.showProfileContent
 
 // Экран информации и локального управления беседой для кликабельного прототипа.
 class GroupSettingsActivity : AppCompatActivity() {
@@ -398,7 +399,7 @@ class GroupSettingsActivity : AppCompatActivity() {
 
 
     private fun showInviteLinks() {
-        val dialog = styledSheet("Пригласительные ссылки")
+        val dialog = BottomSheetDialog(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(20))
@@ -418,8 +419,7 @@ class GroupSettingsActivity : AppCompatActivity() {
             dialog.dismiss()
             showInviteLinkCreator()
         })
-        dialog.setContentView(body)
-        dialog.show()
+        dialog.showProfileContent("Пригласительные ссылки", body)
     }
 
     private fun showInviteLinkCreator() {
@@ -448,7 +448,7 @@ class GroupSettingsActivity : AppCompatActivity() {
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Приглашение", link))
             toast("Новая ссылка создана и скопирована")
         })
-        styledSheet("Новая ссылка").apply { setContentView(body); show() }
+        BottomSheetDialog(this).showProfileContent("Новая ссылка", body)
     }
 
     private fun showAdministrators() {
@@ -559,7 +559,7 @@ class GroupSettingsActivity : AppCompatActivity() {
     }
 
     private fun chooseFromSheet(title: String, choices: List<String>, onSelected: (String) -> Unit = {}) {
-        val dialog = styledSheet(title)
+        val dialog = BottomSheetDialog(this)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(18))
@@ -567,8 +567,7 @@ class GroupSettingsActivity : AppCompatActivity() {
         choices.forEach { choice ->
             body.addView(sheetButton(choice) { dialog.dismiss(); onSelected(choice) })
         }
-        dialog.setContentView(body)
-        dialog.show()
+        dialog.showProfileContent(title, body)
     }
 
     private fun showItemSheet(title: String, fill: LinearLayout.() -> Unit) {
@@ -577,26 +576,7 @@ class GroupSettingsActivity : AppCompatActivity() {
             setPadding(dp(20), dp(4), dp(20), dp(18))
             fill()
         }
-        val scroll = ScrollView(this).apply { addView(body) }
-        styledSheet(title).apply { setContentView(scroll); show() }
-    }
-
-    private fun styledSheet(title: String): BottomSheetDialog {
-        val dialog = BottomSheetDialog(this)
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.background))
-            setPadding(0, dp(10), 0, 0)
-        }
-        outer.addView(TextView(this).apply {
-            text = title
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(dp(20), dp(14), dp(20), dp(14))
-        })
-        dialog.setContentView(outer)
-        return dialog
+        BottomSheetDialog(this).showProfileContent(title, body)
     }
 
     private fun sheetButton(label: String, destructive: Boolean = false, action: () -> Unit): View =

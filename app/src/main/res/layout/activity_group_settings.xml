@@ -10,78 +10,53 @@
 
     <!-- Верхняя строка переключается между информацией и редактированием беседы. -->
     <LinearLayout
+        style="@style/ProfileToolbar"
         android:id="@+id/groupSettingsToolbar"
         android:layout_width="0dp"
-        android:layout_height="60dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="8dp"
         android:background="@color/background"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
         <ImageButton
+            style="@style/ProfileToolbarIcon"
             android:id="@+id/groupSettingsBack"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
             android:layout_marginEnd="12dp"
-            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Назад"
-            android:padding="13dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_action_back"
-            app:tint="@color/text_primary" />
+            android:src="@drawable/ic_action_back" />
 
         <TextView
+            style="@style/ProfileToolbarTitle"
+            android:maxLines="2"
             android:id="@+id/groupSettingsToolbarTitle"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center"
-            android:text="Информация о беседе"
-            android:textColor="@color/text_primary"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end" />
+            android:text="Информация о беседе" />
 
         <ImageButton
+            style="@style/ProfileToolbarIcon"
             android:id="@+id/groupEditButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Настройки беседы"
-            android:padding="14dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_action_edit"
-            app:tint="@color/text_primary" />
+            android:src="@drawable/ic_action_edit" />
 
         <Button
             android:id="@+id/groupSaveButton"
-            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            style="@style/Widget.SuspiciousPigeon.Button"
             android:layout_width="96dp"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:layout_marginEnd="6dp"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
             android:text="Сохранить"
             android:textAllCaps="false"
             android:textSize="13sp"
-            android:textColor="@color/text_primary"
-            android:visibility="gone"
-            app:backgroundTint="@color/surface_secondary" />
+            android:visibility="gone" />
 
         <ImageButton
+            style="@style/ProfileToolbarIcon"
             android:id="@+id/groupMoreButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/bg_circle_surface"
             android:contentDescription="Дополнительные действия"
-            android:padding="14dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_action_more"
-            app:tint="@color/text_primary" />
+            android:src="@drawable/ic_action_more" />
     </LinearLayout>
 
     <!-- Прокручивается только содержимое, верхняя панель остаётся закреплённой. -->
@@ -111,17 +86,11 @@
                 android:orientation="vertical">
 
                 <TextView
+                    style="@style/ProfileChatAvatar"
                     android:id="@+id/groupHeroAvatar"
-                    android:layout_width="112dp"
-                    android:layout_height="112dp"
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:text="С"
-                    android:textColor="@color/avatar_foreground"
-                    android:textSize="42sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_avatar" />
+                    android:text="С" />
 
                 <TextView
                     android:id="@+id/groupHeroName"
