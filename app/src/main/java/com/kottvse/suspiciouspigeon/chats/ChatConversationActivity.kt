@@ -31,6 +31,12 @@ import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.kottvse.suspiciouspigeon.R
+import com.kottvse.suspiciouspigeon.settings.Motion
+import com.kottvse.suspiciouspigeon.settings.blockedUsers
+import com.kottvse.suspiciouspigeon.settings.confirmBlockChange
+import com.kottvse.suspiciouspigeon.settings.motion
+import org.json.JSONArray
+import org.json.JSONObject
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -75,6 +81,7 @@ class ChatConversationActivity : AppCompatActivity() {
     private var replyingToMessage: DemoMessage? = null
     private val messages = mutableListOf<DemoMessage>()
     private var muted = false
+    private val isSupport by lazy { intent.getBooleanExtra(EXTRA_SUPPORT, false) }
     private var chatTitle = "Мария Лебедева"
     private var chatType = "Личные"
     private var chatAvatar = "МЛ"
@@ -109,28 +116,17 @@ class ChatConversationActivity : AppCompatActivity() {
         chatTitle = intent.getStringExtra(EXTRA_TITLE) ?: chatTitle
         chatType = intent.getStringExtra(EXTRA_TYPE) ?: chatType
         chatAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: chatAvatar
-        messages.clear()
-        messages.addAll(createDemoMessages(isGroup = chatType == "Беседа"))
-        // Несколько сообщений уже имеют реакции, чтобы визуально проверить варианты счётчиков.
-        messages.getOrNull(2)?.apply {
-            reactions["❤️"] = 2
-            reactions["👍"] = 1
+        if (isSupport) {
+            loadSupportChat()
+            findViewById<View>(R.id.conversationCall).visibility = View.GONE
+        } else {
+            loadDemoChat()
         }
-        messages.getOrNull(7)?.apply {
-            reactions["😂"] = 3
-            myReaction = "😂"
-        }
-        messages.getOrNull(13)?.apply { reactions["🔥"] = 1 }
-
-        // Закрепляем раннее и недавнее сообщения, чтобы проверить переходы по длинной истории.
-        pinnedMessages.clear()
-        messages.getOrNull(5)?.let(pinnedMessages::add)
-        messages.getOrNull(messages.lastIndex - 5)?.let(pinnedMessages::add)
-        currentPinnedIndex = pinnedMessages.lastIndex
 
         findViewById<TextView>(R.id.conversationTitle).text = chatTitle
-        findViewById<TextView>(R.id.conversationSubtitle).text =
-            if (chatType == "Беседа") "участники недавно были в сети" else "был(а) недавно"
+        findViewById<View>(R.id.unblockChat).setOnClickListener {
+            confirmBlockChange(chatTitle) { updateBlockedState() }
+        }
         findViewById<TextView>(R.id.conversationAvatar).text = chatAvatar
         messageList = findViewById(R.id.messageList)
         messageInput = findViewById(R.id.messageInput)
@@ -165,7 +161,7 @@ class ChatConversationActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.conversationBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.conversationProfileTarget).setOnClickListener { showChatProfile() }
+        if (!isSupport) findViewById<View>(R.id.conversationProfileTarget).setOnClickListener { showChatProfile() }
         findViewById<Button>(R.id.conversationCall).setOnClickListener { toast("Звонки появятся позже") }
         findViewById<Button>(R.id.conversationMenu).setOnClickListener { showChatMenu(it) }
         sendButton = findViewById(R.id.messageSend)
@@ -196,6 +192,78 @@ class ChatConversationActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.messageAttach).setOnClickListener { showAttachmentOptions() }
         configureFakeRecordingControls()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateBlockedState()
+    }
+
+    private val isBlocked: Boolean
+        get() = !isSupport && chatType != "Беседа" && chatTitle in blockedUsers()
+
+    private fun updateBlockedState() {
+        val blocked = isBlocked
+        findViewById<TextView>(R.id.conversationSubtitle).text = when {
+            isSupport -> getString(R.string.menu_support_status)
+            blocked -> getString(R.string.pref_blocked_status)
+            chatType == "Беседа" -> "участники недавно были в сети"
+            else -> "был(а) недавно"
+        }
+        findViewById<View>(R.id.unblockChat).visibility = if (blocked) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.messageComposerRow).visibility = if (blocked) View.GONE else View.VISIBLE
+        if (blocked) {
+            emojiStickerPanel.visibility = View.GONE
+            clearReplyPreview()
+        }
+    }
+
+    private fun loadSupportChat() {
+        val data = getSharedPreferences("support_demo", MODE_PRIVATE).getString("chat", null)
+        if (data == null) {
+            messages.add(DemoMessage(chatTitle, getString(R.string.menu_support_intro), false, currentMessageTime(), chatAvatar))
+            return
+        }
+        val history = JSONArray(data)
+        for (i in 0 until history.length()) {
+            val item = history.getJSONObject(i)
+            val mine = item.getBoolean("mine")
+            messages.add(DemoMessage(if (mine) "Вы" else chatTitle, item.getString("body"), mine,
+                item.getString("time"), if (mine) "Я" else chatAvatar))
+        }
+    }
+
+    override fun onStop() {
+        if (isSupport) {
+            val history = JSONArray()
+            messages.takeLast(100).forEach {
+                history.put(JSONObject().put("mine", it.isOutgoing).put("time", it.time)
+                    .put("body", if (it.mediaKind == null) it.body else messagePreview(it)))
+            }
+            getSharedPreferences("support_demo", MODE_PRIVATE).edit().putString("chat", history.toString()).apply()
+        }
+        super.onStop()
+    }
+
+    private fun loadDemoChat() {
+        messages.clear()
+        messages.addAll(createDemoMessages(isGroup = chatType == "Беседа"))
+        // Несколько сообщений уже имеют реакции, чтобы визуально проверить варианты счётчиков.
+        messages.getOrNull(2)?.apply {
+            reactions["❤️"] = 2
+            reactions["👍"] = 1
+        }
+        messages.getOrNull(7)?.apply {
+            reactions["😂"] = 3
+            myReaction = "😂"
+        }
+        messages.getOrNull(13)?.apply { reactions["🔥"] = 1 }
+
+        // Закрепляем раннее и недавнее сообщения, чтобы проверить переходы по длинной истории.
+        pinnedMessages.clear()
+        messages.getOrNull(5)?.let(pinnedMessages::add)
+        messages.getOrNull(messages.lastIndex - 5)?.let(pinnedMessages::add)
+        currentPinnedIndex = pinnedMessages.lastIndex
     }
 
     // Генерирует длинную, но читаемую историю с сообщениями за несколько периодов.
@@ -839,6 +907,7 @@ class ChatConversationActivity : AppCompatActivity() {
 
     // Показываем, на какое сообщение будет дан ответ, и оставляем поле готовым к вводу.
     private fun setReplyPreview(message: DemoMessage) {
+        if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
         replyingToMessage = message
         findViewById<TextView>(R.id.replyPreviewSender).text = message.sender
         findViewById<TextView>(R.id.replyPreviewText).text = messagePreview(message)
@@ -852,9 +921,13 @@ class ChatConversationActivity : AppCompatActivity() {
     }
 
     private fun sendMessage() {
+        if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
         val body = messageInput.text.toString().trim()
         if (body.isEmpty()) return
-        messages.add(DemoMessage("Вы", body, true, "сейчас", replyTo = replyingToMessage))
+        messages.add(DemoMessage("Вы", body, true, if (isSupport) currentMessageTime() else "сейчас", replyTo = replyingToMessage))
+        if (isSupport) {
+            messages.add(DemoMessage(chatTitle, getString(R.string.menu_support_answer), false, currentMessageTime(), chatAvatar))
+        }
         clearReplyPreview()
         messageInput.text.clear()
         updateComposerActions()
@@ -1235,6 +1308,7 @@ class ChatConversationActivity : AppCompatActivity() {
         else -> "Le Fantasque"
     }
     private fun sendSticker(assetPath: String) {
+        if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
         messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "sticker", mediaSource = assetPath, stickerEmoji = stickerEmojiFor(assetPath)))
         renderMessages()
     }
@@ -1297,7 +1371,12 @@ class ChatConversationActivity : AppCompatActivity() {
         ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
             val ratio = minOf(maxSize.toFloat() / info.size.width, maxSize.toFloat() / info.size.height, 1f)
             decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1), (info.size.height * ratio).toInt().coerceAtLeast(1))
-        }.also { (it as? AnimatedImageDrawable)?.start() }
+        }.also {
+            if (it is AnimatedImageDrawable && motion != Motion.SAVER) {
+                if (motion == Motion.REDUCED) it.repeatCount = 0
+                it.start()
+            }
+        }
     }.getOrNull()
 
     private fun loadGifDrawable(uri: Uri, maxSize: Int): android.graphics.drawable.Drawable? = runCatching {
@@ -1305,7 +1384,12 @@ class ChatConversationActivity : AppCompatActivity() {
         ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
             val ratio = minOf(maxSize.toFloat() / info.size.width, maxSize.toFloat() / info.size.height, 1f)
             decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1), (info.size.height * ratio).toInt().coerceAtLeast(1))
-        }.also { (it as? AnimatedImageDrawable)?.start() }
+        }.also {
+            if (it is AnimatedImageDrawable && motion != Motion.SAVER) {
+                if (motion == Motion.REDUCED) it.repeatCount = 0
+                it.start()
+            }
+        }
     }.getOrNull()
 
     private fun messagePreview(message: DemoMessage): String = when (message.mediaKind) {
@@ -1714,6 +1798,7 @@ class ChatConversationActivity : AppCompatActivity() {
     )
 
     companion object {
+        const val EXTRA_SUPPORT = "support_chat"
         const val EXTRA_TITLE = "chat_title"
         const val EXTRA_TYPE = "chat_type"
         const val EXTRA_AVATAR = "chat_avatar"

@@ -365,8 +365,17 @@
                 android:visibility="gone"
                 android:contentDescription="Отправить запись" />
         </LinearLayout>
+        <Button
+            android:id="@+id/unblockChat"
+            style="@style/Widget.SuspiciousPigeon.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/pref_unblock"
+            android:visibility="gone" />
+
         <!-- Основная строка остаётся горизонтальной при вертикальном контейнере. -->
         <LinearLayout
+            android:id="@+id/messageComposerRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"

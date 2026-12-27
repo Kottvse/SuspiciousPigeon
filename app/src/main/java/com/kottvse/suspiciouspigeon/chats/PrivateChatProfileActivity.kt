@@ -20,6 +20,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.kottvse.suspiciouspigeon.R
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.showProfileContent
+import com.kottvse.suspiciouspigeon.settings.blockedUsers
+import com.kottvse.suspiciouspigeon.settings.confirmBlockChange
 
 // Профиль собеседника открывается из верхней части личного диалога.
 class PrivateChatProfileActivity : AppCompatActivity() {
@@ -188,8 +190,9 @@ class PrivateChatProfileActivity : AppCompatActivity() {
                 showConfirm("Очистить историю чата?", "Сообщения останутся только в демонстрационном прототипе.")
                 true
             }
-            menu.add("Заблокировать").setOnMenuItemClickListener {
-                showConfirm("Заблокировать собеседника?", "$title не сможет написать вам.")
+            val blocked = this@PrivateChatProfileActivity.title in blockedUsers()
+            menu.add(if (blocked) R.string.pref_unblock else R.string.pref_block).setOnMenuItemClickListener {
+                confirmBlockChange(this@PrivateChatProfileActivity.title)
                 true
             }
             menu.add("Пожаловаться").setOnMenuItemClickListener { toast("Жалоба отправлена (демо)"); true }

@@ -28,6 +28,9 @@ import com.kottvse.suspiciouspigeon.comments.InlineCommentsView
 import com.kottvse.suspiciouspigeon.comments.PostComment
 import com.kottvse.suspiciouspigeon.chats.ChatsActivity
 import com.kottvse.suspiciouspigeon.profille.ProfileActivity
+import com.kottvse.suspiciouspigeon.profille.bindAvatar
+import com.kottvse.suspiciouspigeon.profille.profilePrefs
+import com.kottvse.suspiciouspigeon.profille.initials
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
 import com.kottvse.suspiciouspigeon.ui.StyledActionSheet
 import java.text.SimpleDateFormat
@@ -36,6 +39,9 @@ import java.util.Locale
 
 // Главный экран ленты с локальными тестовыми публикациями.
 class WallActivity : AppCompatActivity() {
+    private var ownName = "Александр Воронов"
+    private var ownTag = "@voronov"
+    private var ownPhoto: String? = null
     private lateinit var feed: LinearLayout
     private lateinit var feedScroll: NestedScrollView
     private val posts = mutableListOf(
@@ -64,7 +70,6 @@ class WallActivity : AppCompatActivity() {
         setupBottomNavigation()
         feed = findViewById(R.id.wallFeedContainer)
         feedScroll = findViewById(R.id.wallFeedScroll)
-        renderFeed()
         // Кнопка профиля в шапке открывает редактируемый профиль текущего пользователя.
         findViewById<TextView>(R.id.wallUserAvatar).setOnClickListener {
             startActivity(Intent(this, ProfileActivity::class.java))
@@ -87,6 +92,24 @@ class WallActivity : AppCompatActivity() {
                 .setPositiveButton("Понятно", null)
                 .show()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val name = profilePrefs.getString("name", "Александр Воронов").orEmpty()
+        val tag = profilePrefs.getString("tag", "@voronov").orEmpty()
+        val photo = profilePrefs.getString("avatar", null)
+        if (feed.childCount > 0 && ownName == name && ownTag == tag && ownPhoto == photo) return
+        ownPhoto = photo
+        findViewById<TextView>(R.id.wallUserAvatar).bindAvatar(this, name, photo)
+        posts.filter { it.isMine }.forEach {
+            it.author = name
+            it.tag = tag
+            it.avatar = initials(name)
+        }
+        ownName = name
+        ownTag = tag
+        renderFeed()
     }
 
     // Нижняя навигация открывает только уже существующие Activity.
@@ -161,6 +184,7 @@ class WallActivity : AppCompatActivity() {
             }
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         }
+        if (post.isMine) avatar.bindAvatar(this, ownName)
         header.addView(avatar)
 
         val authorColumn = LinearLayout(this).apply {
@@ -275,7 +299,7 @@ class WallActivity : AppCompatActivity() {
                     activity = this,
                     comments = post.commentItems,
                     initialCount = post.comments,
-                    currentUserName = "Александр Воронов",
+                    currentUserName = ownName,
                     isPostOwner = post.isMine,
                     showAll = post.showAllComments,
                     onShowAllChanged = { post.showAllComments = it },
@@ -417,7 +441,7 @@ class WallActivity : AppCompatActivity() {
             .setPositiveButton("Опубликовать") { _, _ ->
                 val body = input.text.toString().trim()
                 if (body.isNotEmpty()) {
-                    posts.add(0, WallPost("Александр Воронов", "@voronov", "Тред", "АВ", body, 0, 0, 1, true, false, 0))
+                    posts.add(0, WallPost(ownName, ownTag, "Тред", initials(ownName), body, 0, 0, 1, true, false, 0))
                     renderFeed()
                     feedScroll.smoothScrollTo(0, 0)
                 } else {
@@ -480,10 +504,10 @@ class WallActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private data class WallPost(
-        val author: String,
-        val tag: String,
+        var author: String,
+        var tag: String,
         val kind: String,
-        val avatar: String,
+        var avatar: String,
         var body: String,
         var likes: Int,
         var comments: Int,

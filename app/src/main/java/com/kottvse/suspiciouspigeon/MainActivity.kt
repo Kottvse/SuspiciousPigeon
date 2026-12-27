@@ -5,8 +5,7 @@ import android.os.Bundle
 import android.widget.Button
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import com.kottvse.suspiciouspigeon.settings.demoLogin
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
@@ -26,8 +25,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Текущий прототип авторизации ведёт в существующую основную часть приложения.
-        findViewById<Button>(R.id.loginButton).setOnClickListener {
-            startActivity(Intent(this, WallActivity::class.java))
+        val login = findViewById<Button>(R.id.loginButton)
+        login.setOnClickListener {
+            demoLogin(login, findViewById(R.id.passwordInpupLogin)) {
+                startActivity(Intent(this, WallActivity::class.java))
+                finish()
+            }
         }
     }
 }

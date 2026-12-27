@@ -1,0 +1,15 @@
+<resources>
+    <item type="id" name="editProfileName" />
+    <item type="id" name="editProfileSurname" />
+    <item type="id" name="editProfileTag" />
+    <item type="id" name="editProfileAbout" />
+    <item type="id" name="editProfilePhone" />
+    <item type="id" name="passwordCurrent" />
+    <item type="id" name="passwordNew" />
+    <item type="id" name="passwordConfirmation" />
+    <item type="id" name="securityEmail" />
+    <item type="id" name="feedbackMessage" />
+    <item type="id" name="vpnHost" />
+    <item type="id" name="vpnPort" />
+    <item type="id" name="profileImageTask" />
+</resources>

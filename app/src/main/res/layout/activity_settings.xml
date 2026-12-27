@@ -6,7 +6,6 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
     tools:context=".settings.SettingsActivity">
 
     <androidx.core.widget.NestedScrollView
@@ -25,24 +24,25 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="18dp"
-            android:paddingBottom="22dp">
+            android:paddingBottom="10dp">
 
             <TextView
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:gravity="center_vertical"
-                android:text="Меню"
+                android:text="@string/nav_menu"
                 android:textColor="@color/text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:id="@+id/settingsAccount"
+                android:foreground="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="16dp"
+                android:padding="12dp"
                 android:background="@drawable/bg_styled_dialog"
                 android:clickable="true"
                 android:focusable="true">
@@ -52,7 +52,7 @@
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:gravity="center"
-                    android:text="АВ"
+                    tools:text="АВ"
                     android:textColor="@color/avatar_foreground"
                     android:textSize="20sp"
                     android:textStyle="bold"
@@ -68,7 +68,7 @@
                         android:id="@+id/menuAccountName"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Александр Воронов"
+                        tools:text="Александр Воронов"
                         android:textColor="@color/text_primary"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -77,7 +77,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="id: 1826017357"
+                        tools:text="id: 1826017357"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -85,7 +85,7 @@
                 <ImageView
                     android:layout_width="22dp"
                     android:layout_height="22dp"
-                    android:src="@drawable/ic_action_edit"
+                    android:src="@drawable/ic_menu_next"
                     app:tint="@color/text_hint"
                     android:importantForAccessibility="no" />
             </LinearLayout>
@@ -93,11 +93,11 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="10dp"
-                android:text="АККАУНТ И ПРИЛОЖЕНИЕ"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/menu_account"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -105,17 +105,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_styled_dialog"
-                android:clipToOutline="true" />
+                android:background="@drawable/bg_styled_dialog" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="10dp"
-                android:text="ПОМОЩЬ"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/menu_help"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -123,16 +122,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="@drawable/bg_styled_dialog"
-                android:clipToOutline="true" />
+                android:background="@drawable/bg_styled_dialog" />
 
             <Button
                 android:id="@+id/settingsLogout"
                 style="@style/Widget.SuspiciousPigeon.Button"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:layout_marginTop="22dp"
-                android:text="Выйти из аккаунта"
+                android:layout_marginTop="14dp"
+                android:text="@string/settings_logout"
                 android:textAllCaps="false"
                 android:textColor="@color/error"
                 app:backgroundTint="@color/block" />

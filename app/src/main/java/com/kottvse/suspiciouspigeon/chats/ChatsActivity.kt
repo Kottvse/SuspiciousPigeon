@@ -29,6 +29,11 @@ import com.kottvse.suspiciouspigeon.ui.StyledActionSheet
 import com.google.android.material.card.MaterialCardView
 import java.util.concurrent.TimeUnit
 
+internal val demoContacts = listOf(
+    "Анна Смирнова", "Дмитрий Орлов", "Екатерина Смирнова",
+    "Илья Петров", "Мария Лебедева", "Сергей Волков"
+)
+
 // Экран обзора существующих и демонстрационных чатов.
 class ChatsActivity : AppCompatActivity() {
     private lateinit var chatsList: LinearLayout
@@ -56,10 +61,7 @@ class ChatsActivity : AppCompatActivity() {
         R.id.filterChannels to "Канал"
     )
 
-    private val availableUsers = listOf(
-        "Анна Смирнова", "Дмитрий Орлов", "Екатерина Смирнова",
-        "Илья Петров", "Мария Лебедева", "Сергей Волков"
-    )
+    private val availableUsers = demoContacts
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

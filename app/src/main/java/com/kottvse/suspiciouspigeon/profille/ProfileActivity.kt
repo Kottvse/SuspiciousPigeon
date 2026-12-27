@@ -28,6 +28,7 @@ import com.kottvse.suspiciouspigeon.comments.PostComment
 import com.kottvse.suspiciouspigeon.chats.ChatConversationActivity
 import com.kottvse.suspiciouspigeon.chats.ChatsActivity
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
+import com.kottvse.suspiciouspigeon.settings.securityPrefs
 import com.kottvse.suspiciouspigeon.ui.ProfilePageDialog
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.showProfileContent
@@ -115,9 +116,6 @@ class ProfileActivity : AppCompatActivity() {
         renderBadges()
         renderAchievements()
         updateFriendsCount()
-        findViewById<TextView>(R.id.profileAvatar).setOnClickListener {
-            Toast.makeText(this, "Смена аватара появится позже", Toast.LENGTH_SHORT).show()
-        }
         findViewById<View>(resourceId("profilePersonalChannel")).setOnClickListener {
             if (isOwnProfile) {
                 startActivity(Intent(this, com.kottvse.suspiciouspigeon.chats.ChannelActivity::class.java).apply {
@@ -151,6 +149,9 @@ class ProfileActivity : AppCompatActivity() {
             targetName.equals(ownName, ignoreCase = true) ||
             intent.getStringExtra(EXTRA_PROFILE_TAG) == ownTag
         isOwnProfile = isOwn
+        findViewById<TextView>(R.id.profileToolbarTitle).setText(
+            if (isOwn && securityPrefs.getBoolean("private", false)) R.string.pref_private else R.string.nav_profile
+        )
         val shownName = if (isOwn) ownName else targetName.orEmpty()
         displayedProfileName = shownName
         findViewById<TextView>(R.id.profileName).text = shownName
@@ -158,8 +159,14 @@ class ProfileActivity : AppCompatActivity() {
             if (isOwn) ownTag else intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user"
         findViewById<TextView>(resourceId("profileAccountId")).text =
             "#" + (intent.getStringExtra(EXTRA_PROFILE_ID) ?: if (isOwn) "1826017357" else "2050385976")
-        findViewById<TextView>(R.id.profileAvatar).text =
-            if (isOwn) "АВ" else intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1)
+        val avatar = findViewById<TextView>(R.id.profileAvatar)
+        if (isOwn) {
+            avatar.bindAvatar(this, ownName)
+            avatar.setOnClickListener { startActivity(Intent(this, EditProfileActivity::class.java)) }
+            findViewById<View>(R.id.profileCover).bindProfileImage(this, profilePrefs.getString("cover", null))
+        } else {
+            avatar.text = intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1)
+        }
         findViewById<TextView>(R.id.profileAbout).text =
             if (isOwn) ownAbout else "Профиль пользователя"
         findViewById<View>(resourceId("profilePersonalChannel")).visibility =
