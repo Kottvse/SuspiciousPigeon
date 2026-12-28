@@ -1,7 +1,26 @@
 package com.kottvse.suspiciouspigeon.chats
 
+import android.animation.ValueAnimator
+import android.view.TextureView
+import androidx.camera.view.PreviewView
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.view.HapticFeedbackConstants
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.BaseInputConnection
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.net.Uri
+import androidx.lifecycle.lifecycleScope
+import androidx.activity.addCallback
+import android.widget.SeekBar
+import com.google.android.material.progressindicator.CircularProgressIndicator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Bundle
@@ -28,6 +47,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
+import com.kottvse.suspiciouspigeon.ui.StyledActionSheet
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.kottvse.suspiciouspigeon.R
@@ -59,28 +79,64 @@ class ChatConversationActivity : AppCompatActivity() {
     private lateinit var videoNoteRecordingOverlay: View
     private lateinit var voiceRecordingTimer: TextView
     private lateinit var videoNoteRecordingTimer: TextView
-    private lateinit var voiceRecordingLock: TextView
-    private lateinit var videoNoteRecordingLock: TextView
+    private lateinit var recordingLock: MaterialButton
+    private lateinit var voiceRecordingHint: TextView
+    private lateinit var videoRecordingHint: TextView
     private lateinit var voiceRecordingSend: TextView
     private lateinit var videoNoteRecordingSend: TextView
     private var videoNoteMode = false
-    private var fakeRecording = false
+    private var recordingActive = false
+    private var recordingReview = false
+    private var playback: DemoPlayback? = null
+    private var previewDialog: AlertDialog? = null
     private var recordingLocked = false
     private var recordingIsVideoNote = false
-    private var recordingStartedAt = 0L
+    private val noteCapture by lazy { ChatNoteCapture(this) }
+    private val notePlayer by lazy { ChatNotePlayer(this) { toast(getString(R.string.recording_play_failed)) } }
+    private val cameraPreferences by lazy { getSharedPreferences("chat_capture", MODE_PRIVATE) }
+    private var preferFrontCamera = true
+    private var finishingCapture = false
+    private var sendOnFinalize = false
+    private lateinit var recordingWave: RecordingWaveformView
+    private lateinit var recordingStop: View
+    private lateinit var cameraSwitch: View
+    private var videoPermissionRequested = false
+    private val requestCapturePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val message = if (missingNotePermissions(videoPermissionRequested).isEmpty()) R.string.recording_permission_ready
+            else if (videoPermissionRequested) R.string.recording_permit_video else R.string.recording_permit_audio
+        toast(getString(message))
+    }
     private var initialTouchX = 0f
     private var initialTouchY = 0f
+    private var recordingPointer = -1
+    private var touchX = 0f
+    private var touchY = 0f
     private var holdTriggered = false
+    private val recordingEasing = FastOutSlowInInterpolator()
     private val recordingHandler = Handler(Looper.getMainLooper())
     private var pendingHold: Runnable? = null
     private var currentPickerPage = PickerPage.EMOJI
-    private var currentEmojiCategory = "all"
-    private var currentStickerPack = "Le Fantasque"
-    private var pendingAttachmentMimeType: String? = null
-    private enum class PickerPage { EMOJI, STICKERS, GIF }
+    private var currentEmojiCategory = "recent"
+    private val pickerPreferences by lazy { getSharedPreferences("chat_picker", MODE_PRIVATE) }
+    private val stickerCatalog by lazy { imageAssetsUnder("stickers").groupBy(::stickerPackFor) }
+    private val customEmojiCatalog by lazy {
+        listOf("developer_emoji_png", "font_minecraft_png").associateWith { imageAssetsUnder("emojis/$it") }
+    }
+    private var currentStickerPack = "recent"
+    private enum class PickerPage { EMOJI, STICKERS }
     private var replyingToMessage: DemoMessage? = null
     private val messages = mutableListOf<DemoMessage>()
     private var muted = false
+    private val storage by lazy { LocalChats(this) }
+    private val chatId by lazy {
+        if (isSupport) LocalChats.SUPPORT_ID else intent.getStringExtra(EXTRA_CHAT_ID)
+            ?: LocalChats.defaultId(chatType, chatTitle)
+    }
+    private var lastSavedState: String? = null
+    private var historyReadable = true
+    private var restoredDraft = ""
+    private var restoredReply: DemoMessage? = null
+    private val discardAttachments = mutableSetOf<String>()
     private val isSupport by lazy { intent.getBooleanExtra(EXTRA_SUPPORT, false) }
     private var chatTitle = "Мария Лебедева"
     private var chatType = "Личные"
@@ -88,17 +144,101 @@ class ChatConversationActivity : AppCompatActivity() {
     // Список сохраняет порядок закрепления; верхняя плашка циклически его просматривает.
     private val pinnedMessages = mutableListOf<DemoMessage>()
     private var currentPinnedIndex = 0
-    private val attachmentPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val uri = result.data?.data
-        val mimeType = uri?.let { contentResolver.getType(it) } ?: pendingAttachmentMimeType
-        if (result.resultCode == RESULT_OK && uri != null) {
-            when {
-                mimeType == "image/gif" -> sendGif(uri)
-                mimeType?.startsWith("image/") == true -> sendImage(uri)
-                else -> sendFile(uri, mimeType)
+    private var importingAttachments = false
+    private var pendingAttachments = emptyList<Uri>()
+    private val attachmentPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val distinct = uris.distinct()
+        pendingAttachments = distinct.take(10)
+        if (distinct.size > pendingAttachments.size) toast("Можно отправить до 10 файлов за раз")
+        if (pendingAttachments.isNotEmpty()) confirmAttachments()
+    }
+
+    private fun confirmAttachments() {
+        val picked = pendingAttachments
+        val names = picked.map { uri ->
+            runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }
+                .getOrNull() ?: "Вложение"
+        }
+        AlertDialog.Builder(this).setTitle("Отправить файлы (${picked.size})?")
+            .setMessage(names.joinToString("\n").take(800))
+            .setNegativeButton("Отмена") { _, _ -> pendingAttachments = emptyList() }
+            .setPositiveButton("Отправить") { _, _ ->
+                pendingAttachments = emptyList()
+                importAttachments(picked)
+            }
+            .setOnCancelListener { pendingAttachments = emptyList() }.show()
+    }
+
+    private fun importAttachments(uris: List<Uri>) {
+        if (importingAttachments || isBlocked) return
+        importingAttachments = true
+        toast("Копирование вложений…")
+        lifecycleScope.launch {
+            val completed = mutableListOf<LocalChats.Attachment>()
+            val imported = try {
+                withContext(Dispatchers.IO) {
+                    uris.map { uri ->
+                        ensureActive()
+                        runCatching { storage.copyAttachment(chatId, uri).also(completed::add) }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                completed.forEach { storage.deleteAttachment(chatId, it.key) }
+                throw cancelled
+            }
+            importingAttachments = false
+            val files = imported.mapNotNull { it.getOrNull() }
+            if (isBlocked || isFinishing) {
+                files.forEach { storage.deleteAttachment(chatId, it.key) }
+                return@launch
+            }
+            files.forEach { file ->
+                val kind = when {
+                    file.mime == "image/gif" -> "gif"
+                    file.mime.startsWith("image/") -> "image"
+                    else -> "file"
+                }
+                messages.add(DemoMessage("Вы", "", true, currentMessageTime(), replyTo = replyingToMessage,
+                    mediaKind = kind, mediaUri = storage.attachmentUri(chatId, file.key, file.name),
+                    fileName = file.name, fileMimeType = file.mime, attachment = file.key,
+                    fileSizeLabel = android.text.format.Formatter.formatShortFileSize(this@ChatConversationActivity, file.size)))
+            }
+            if (files.isNotEmpty()) {
+                clearReplyPreview()
+                persistHistory()
+                renderMessages()
+            }
+            if (files.size < uris.size) {
+                val tooLarge = imported.any { it.exceptionOrNull() is LocalChats.AttachmentTooLarge }
+                toast(if (tooLarge) "Часть файлов не добавлена. Лимит — 50 МБ на файл"
+                    else "Часть файлов не удалось прочитать")
             }
         }
-        pendingAttachmentMimeType = null
+    }
+
+    private fun openAttachment(message: DemoMessage, share: Boolean = false) {
+        val uri = message.mediaUri ?: return toast("Файл недоступен")
+        val fileIntent = Intent(if (share) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
+            val mime = message.fileMimeType ?: "application/octet-stream"
+            if (share) {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+            } else setDataAndType(uri, mime)
+            clipData = android.content.ClipData.newRawUri("Вложение", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(fileIntent, if (share) "Поделиться файлом" else "Открыть файл"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            toast("Нет приложения для открытия файла")
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList("pendingAttachments", ArrayList(pendingAttachments.map(Uri::toString)))
+        outState.putBoolean("videoNoteMode", videoNoteMode)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -113,15 +253,14 @@ class ChatConversationActivity : AppCompatActivity() {
         // Insets держат верхний контент ниже выреза камеры и системной строки состояния.
         findViewById<android.view.View>(R.id.chatConversationRoot).applySystemAndImeInsets()
 
-        chatTitle = intent.getStringExtra(EXTRA_TITLE) ?: chatTitle
+        videoNoteMode = savedInstanceState?.getBoolean("videoNoteMode") ?: false
+        preferFrontCamera = cameraPreferences.getBoolean("front", true)
+        chatTitle = if (isSupport) getString(R.string.menu_support_name)
+            else intent.getStringExtra(EXTRA_TITLE) ?: chatTitle
         chatType = intent.getStringExtra(EXTRA_TYPE) ?: chatType
         chatAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: chatAvatar
-        if (isSupport) {
-            loadSupportChat()
-            findViewById<View>(R.id.conversationCall).visibility = View.GONE
-        } else {
-            loadDemoChat()
-        }
+        loadHistory()
+        if (isSupport) findViewById<View>(R.id.conversationCall).visibility = View.GONE
 
         findViewById<TextView>(R.id.conversationTitle).text = chatTitle
         findViewById<View>(R.id.unblockChat).setOnClickListener {
@@ -144,7 +283,7 @@ class ChatConversationActivity : AppCompatActivity() {
         pickerCategories = findViewById(R.id.pickerCategories)
         findViewById<TextView>(R.id.pickerEmojiTab).setOnClickListener { showPickerPage(PickerPage.EMOJI) }
         findViewById<TextView>(R.id.pickerStickersTab).setOnClickListener { showPickerPage(PickerPage.STICKERS) }
-        findViewById<TextView>(R.id.pickerCloseButton).setOnClickListener { showKeyboard() }
+        findViewById<TextView>(R.id.pickerCloseButton).setOnClickListener { hidePicker() }
         buildPickerCategories()
         pickerSearchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -166,6 +305,14 @@ class ChatConversationActivity : AppCompatActivity() {
         findViewById<Button>(R.id.conversationMenu).setOnClickListener { showChatMenu(it) }
         sendButton = findViewById(R.id.messageSend)
         voiceButton = findViewById(R.id.messageVoice)
+        cameraSwitch = findViewById<View>(R.id.messageCameraSwitch).apply {
+            setOnClickListener {
+                preferFrontCamera = !preferFrontCamera
+                cameraPreferences.edit().putBoolean("front", preferFrontCamera).apply()
+                updateRecordingIcon()
+                toast(getString(if (preferFrontCamera) R.string.recording_front else R.string.recording_rear))
+            }
+        }
         expandButton = findViewById(R.id.messageExpand)
         expandButton.setOnClickListener {
             FullscreenTextEditor.show(
@@ -191,11 +338,18 @@ class ChatConversationActivity : AppCompatActivity() {
             if (emojiStickerPanel.visibility == View.VISIBLE) showKeyboard()
         }
         findViewById<Button>(R.id.messageAttach).setOnClickListener { showAttachmentOptions() }
-        configureFakeRecordingControls()
+        configureRecordingControls()
+        pendingAttachments = savedInstanceState?.getStringArrayList("pendingAttachments")
+            .orEmpty().map(Uri::parse)
+        if (pendingAttachments.isNotEmpty()) confirmAttachments()
+        messageInput.setText(formatCustomEmojiText(restoredDraft, dp(28)))
+        messageInput.setSelection(messageInput.length())
+        restoredReply?.let { showReplyPreview(it, focus = false) }
     }
 
     override fun onResume() {
         super.onResume()
+        muted = storage.entry(chatId)?.optBoolean("muted") ?: false
         updateBlockedState()
     }
 
@@ -228,20 +382,129 @@ class ChatConversationActivity : AppCompatActivity() {
         for (i in 0 until history.length()) {
             val item = history.getJSONObject(i)
             val mine = item.getBoolean("mine")
-            messages.add(DemoMessage(if (mine) "Вы" else chatTitle, item.getString("body"), mine,
+            val body = correctedSupportText(item.getString("body"), mine)
+            messages.add(DemoMessage(if (mine) "Вы" else chatTitle, body, mine,
                 item.getString("time"), if (mine) "Я" else chatAvatar))
         }
     }
 
-    override fun onStop() {
-        if (isSupport) {
-            val history = JSONArray()
-            messages.takeLast(100).forEach {
-                history.put(JSONObject().put("mine", it.isOutgoing).put("time", it.time)
-                    .put("body", if (it.mediaKind == null) it.body else messagePreview(it)))
-            }
-            getSharedPreferences("support_demo", MODE_PRIVATE).edit().putString("chat", history.toString()).apply()
+    private fun loadHistory() {
+        val existing = try {
+            storage.load(chatId)
+        } catch (_: Exception) {
+            historyReadable = false
+            toast("Не удалось прочитать локальную историю")
+            null
         }
+        if (existing == null) {
+            if (isSupport) loadSupportChat() else if (
+                !intent.getBooleanExtra(EXTRA_EMPTY_CHAT, false) &&
+                storage.entry(chatId)?.optBoolean("removed") != true
+            ) loadDemoChat()
+        } else {
+            val rows = existing.optJSONArray("messages").objects()
+            messages.addAll(rows.map { row -> readMessage(row) })
+            val byId = messages.associateBy { it.id }
+            rows.zip(messages).forEach { (row, message) ->
+                message.replyTo = byId[row.optString("reply")]
+            }
+            pinnedMessages.addAll(existing.optJSONArray("pinned").strings().mapNotNull(byId::get))
+            currentPinnedIndex = pinnedMessages.lastIndex
+            restoredDraft = existing.optString("draft")
+            restoredReply = byId[existing.optString("draftReply")]
+            lastSavedState = existing.toString()
+        }
+        if (isSupport && storage.entry(chatId)?.optBoolean("removed") == true) {
+            storage.updateEntry(chatId) { put("removed", false) }
+        }
+        if (!isSupport) storage.updateEntry(chatId) {
+            put("title", chatTitle)
+            put("type", chatType)
+            put("avatar", chatAvatar)
+            put("removed", false)
+            put("unread", 0)
+        }
+    }
+
+    private fun correctedSupportText(value: String, outgoing: Boolean): String =
+        if (isSupport && !outgoing) value.replace("Дух машгины", getString(R.string.menu_support_name))
+        else value
+
+    private fun readMessage(row: JSONObject): DemoMessage {
+        val fileKey = row.optionalString("attachment")
+        val fileName = row.optionalString("fileName")
+        val reactions = linkedMapOf<String, Int>()
+        row.optJSONObject("reactions")?.let { values ->
+            for (key in values.keys()) reactions[key] = values.getInt(key)
+        }
+        val outgoing = row.optBoolean("outgoing")
+        return DemoMessage(
+            sender = correctedSupportText(row.optString("sender"), outgoing),
+            body = correctedSupportText(row.optString("body"), outgoing),
+            isOutgoing = outgoing, time = row.optString("time"),
+            avatar = row.optString("avatar"), reactions = reactions,
+            myReaction = row.optionalString("myReaction"), mediaKind = row.optionalString("mediaKind"),
+            mediaSource = row.optionalString("source"),
+            mediaUri = fileKey?.let { storage.attachmentUri(chatId, it, fileName) },
+            stickerEmoji = row.optionalString("emoji"), fileName = fileName,
+            fileSizeLabel = row.optString("fileSize", "Файл"), fileMimeType = row.optionalString("mime"),
+            durationSeconds = row.optDouble("duration").takeIf(Double::isFinite)?.toFloat(),
+            id = row.getString("id"), attachment = fileKey
+        )
+    }
+
+    private fun persistHistory() {
+        if (!historyReadable) return
+        val currentIds = messages.mapTo(mutableSetOf()) { it.id }
+        val state = JSONObject()
+            .put("draft", messageInput.text.toString())
+            .put("draftReply", (replyingToMessage ?: restoredReply)?.id)
+            .put("pinned", JSONArray(pinnedMessages.map { it.id }))
+            .put("messages", JSONArray(messages.map { message ->
+                JSONObject().put("id", message.id).put("sender", message.sender)
+                    .put("body", message.body).put("outgoing", message.isOutgoing)
+                    .put("time", message.time).put("avatar", message.avatar)
+                    .put("reply", message.replyTo?.id?.takeIf(currentIds::contains))
+                    .put("reactions", JSONObject(message.reactions)).put("myReaction", message.myReaction)
+                    .put("mediaKind", message.mediaKind).put("source", message.mediaSource)
+                    .put("attachment", message.attachment).put("emoji", message.stickerEmoji)
+                    .put("fileName", message.fileName).put("fileSize", message.fileSizeLabel).put("mime", message.fileMimeType)
+                    .put("duration", message.durationSeconds?.toDouble())
+            }))
+        val serialized = state.toString()
+        if (serialized == lastSavedState) return
+        try {
+            storage.save(chatId, state)
+            lastSavedState = serialized
+            discardAttachments.forEach { storage.deleteAttachment(chatId, it) }
+            discardAttachments.clear()
+        } catch (_: java.io.IOException) {
+            toast("Не удалось сохранить историю")
+            return
+        }
+        if (!isSupport) {
+            val latest = messages.lastOrNull()
+            storage.updateEntry(chatId) {
+                if (latest?.isOutgoing == true && latest.id != optString("latestMessage")) {
+                    put("lastActivity", System.currentTimeMillis())
+                }
+                put("latestMessage", latest?.id)
+                put("preview", latest?.let { messagePreview(it).take(160) } ?: "Сообщений пока нет")
+                put("time", latest?.time?.substringAfterLast(", ") ?: "")
+                put("draft", messageInput.text.isNotBlank())
+            }
+        }
+        if (isSupport) getSharedPreferences("support_demo", MODE_PRIVATE).edit().remove("chat").apply()
+    }
+
+    override fun onStop() {
+        pendingHold?.let(recordingHandler::removeCallbacks)
+        pendingHold = null
+        previewDialog?.dismiss()
+        recordingPointer = -1
+        if (::recordingLock.isInitialized) resetRecording(animate = false)
+        stopPlayback()
+        if (::messageInput.isInitialized && storage.entry(chatId)?.optBoolean("removed") != true) persistHistory()
         super.onStop()
     }
 
@@ -323,7 +586,8 @@ class ChatConversationActivity : AppCompatActivity() {
                     val minutes = baseMinutes + index * 3
                     val clock = "%02d:%02d".format(minutes / 60, minutes % 60)
                     val time = if (period < 2) "Вчера, " + clock else clock
-                    val demoMessage = template.copy(time = time)
+                    val demoMessage = template.copy(time = time, id = UUID.randomUUID().toString(),
+                        reactions = linkedMapOf())
                     // В длинной тестовой истории часть реплик связана с исходными сообщениями.
                     if (index % 7 == 3 && isNotEmpty()) demoMessage.replyTo = last()
                     add(demoMessage)
@@ -334,6 +598,7 @@ class ChatConversationActivity : AppCompatActivity() {
 
     // Отображаем тестовую переписку пузырями, различая отправителя выравниванием.
     private fun renderMessages(preserveScrollY: Int? = null) {
+        stopPlayback()
         messageList.removeAllViews()
         messages.forEach { message ->
             val messageRow = LinearLayout(this).apply {
@@ -433,14 +698,22 @@ class ChatConversationActivity : AppCompatActivity() {
                         } else message.mediaUri?.let { loadGifDrawable(it, bound) }
                         setImageDrawable(drawable)
                         contentDescription = messagePreview(message)
+                        if (message.mediaKind != "sticker") {
+                            if (drawable == null) setImageResource(R.drawable.ic_action_attach)
+                            setOnClickListener { openAttachment(message) }
+                            setOnLongClickListener { showMessageActions(this, message); true }
+                        }
                     }
                     val height = if (message.mediaKind == "sticker") 180 else 190
                     content.addView(mediaView, LinearLayout.LayoutParams(dp(220), dp(height)))
                 }
-                "voice" -> content.addView(createVoiceNoteView(message))
+                "voice" -> content.addView(createVoiceNoteView(message), LinearLayout.LayoutParams(dp(245), -2))
                 "video_note" -> content.addView(createVideoNoteView(message), LinearLayout.LayoutParams(dp(164), dp(164)))
                 "file" -> content.addView(TextView(this).apply {
                     text = "▤  " + (message.fileName ?: "Файл") + "\n" + message.fileSizeLabel
+                    maxWidth = dp(245)
+                    setOnClickListener { openAttachment(message) }
+                    setOnLongClickListener { showMessageActions(this, message); true }
                     textSize = 15f
                     setTextColor(getColor(R.color.text_primary))
                     setPadding(dp(10), dp(12), dp(10), dp(12))
@@ -580,6 +853,7 @@ class ChatConversationActivity : AppCompatActivity() {
                 pinnedMessages.clear()
                 currentPinnedIndex = 0
                 updatePinnedMessage()
+                persistHistory()
             }
             .setNegativeButton("Закрыть", null)
             .show()
@@ -603,6 +877,7 @@ class ChatConversationActivity : AppCompatActivity() {
         val hasText = messageInput.text.toString().isNotBlank()
         sendButton.visibility = if (hasText) View.VISIBLE else View.GONE
         voiceButton.visibility = if (hasText) View.GONE else View.VISIBLE
+        cameraSwitch.visibility = if (hasText || !videoNoteMode) View.GONE else View.VISIBLE
         // Кнопка раскрытия появляется, когда обычное поле достигло шести строк.
         messageInput.post {
             expandButton.visibility = if (messageInput.lineCount >= 6) View.VISIBLE else View.GONE
@@ -682,13 +957,18 @@ class ChatConversationActivity : AppCompatActivity() {
         dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setView(panel)
             .create()
+        if (message.attachment != null) {
+            action("Открыть файл", "▤") { dialog.dismiss(); openAttachment(message) }
+            action("Поделиться файлом", "➦") { dialog.dismiss(); openAttachment(message, share = true) }
+        }
         action("Ответить", "↶") {
             dialog.dismiss()
             setReplyPreview(message)
         }
         action("Скопировать", "▢") {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение", messagePreview(message)))
+            val text = if (message.mediaKind == null) message.body else messagePreview(message)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение", text))
             dialog.dismiss()
             toast("Сообщение скопировано")
         }
@@ -707,6 +987,7 @@ class ChatConversationActivity : AppCompatActivity() {
                     .hideSoftInputFromWindow(messageInput.windowToken, 0)
                 emojiStickerPanel.visibility = View.VISIBLE
                 messageStickerButton.setIconResource(R.drawable.ic_action_keyboard)
+                currentStickerPack = stickerPackFor(message.mediaSource.orEmpty())
                 showPickerPage(PickerPage.STICKERS)
             }
         }
@@ -717,10 +998,11 @@ class ChatConversationActivity : AppCompatActivity() {
                 currentPinnedIndex = pinnedMessages.lastIndex
             }
             updatePinnedMessage()
+            persistHistory()
             dialog.dismiss()
             toast(if (isPinned) "Закрепление снято" else "Сообщение закреплено")
         }
-        if (message.isOutgoing) {
+        if (message.isOutgoing && message.mediaKind == null) {
             action("Изменить", "✎") {
                 dialog.dismiss()
                 val input = EditText(this).apply {
@@ -732,15 +1014,26 @@ class ChatConversationActivity : AppCompatActivity() {
                     .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Изменить сообщение"))
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Сохранить") { _, _ ->
-                        message.body = input.text.toString()
-                        renderMessages()
+                        val updated = input.text.toString().trim()
+                        if (updated.isNotBlank()) {
+                            message.body = updated
+                            persistHistory()
+                            renderMessages(conversationScroll.scrollY)
+                        }
                     }.show()
             }
+        }
+        if (message.isOutgoing) {
             action("Удалить", "⌫") {
                 dialog.dismiss()
                 messages.remove(message)
                 removePinnedMessage(message)
-                renderMessages()
+                messages.filter { it.replyTo === message }.forEach { it.replyTo = null }
+                if (replyingToMessage === message) clearReplyPreview()
+                message.attachment?.takeIf { key -> messages.none { it.attachment == key } }
+                    ?.let(discardAttachments::add)
+                persistHistory()
+                renderMessages(conversationScroll.scrollY)
             }
         }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -831,10 +1124,12 @@ class ChatConversationActivity : AppCompatActivity() {
                 startActivity(Intent.createChooser(share, "Поделиться набором"))
                 true
             }
-            popup.menu.add("Копировать ссылку").setOnMenuItemClickListener {
+            popup.menu.add("Копировать название").setOnMenuItemClickListener {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Набор стикеров", "https://example.com/stickers/le-fantasque"))
-                toast("Ссылка на набор скопирована")
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                    "Набор стикеров", stickerPackTitle(selected.mediaSource.orEmpty())
+                ))
+                toast("Название набора скопировано")
                 true
             }
             popup.show()
@@ -902,21 +1197,28 @@ class ChatConversationActivity : AppCompatActivity() {
             message.myReaction = emoji
             message.reactions[emoji] = (message.reactions[emoji] ?: 0) + 1
         }
+        persistHistory()
         renderMessages(preserveScrollY = currentScrollY)
     }
 
     // Показываем, на какое сообщение будет дан ответ, и оставляем поле готовым к вводу.
     private fun setReplyPreview(message: DemoMessage) {
         if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
+        showReplyPreview(message)
+    }
+
+    private fun showReplyPreview(message: DemoMessage, focus: Boolean = true) {
         replyingToMessage = message
+        restoredReply = null
         findViewById<TextView>(R.id.replyPreviewSender).text = message.sender
         findViewById<TextView>(R.id.replyPreviewText).text = messagePreview(message)
         replyPreview.visibility = View.VISIBLE
-        messageInput.requestFocus()
+        if (focus) messageInput.requestFocus()
     }
 
     private fun clearReplyPreview() {
         replyingToMessage = null
+        restoredReply = null
         replyPreview.visibility = View.GONE
     }
 
@@ -924,13 +1226,14 @@ class ChatConversationActivity : AppCompatActivity() {
         if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
         val body = messageInput.text.toString().trim()
         if (body.isEmpty()) return
-        messages.add(DemoMessage("Вы", body, true, if (isSupport) currentMessageTime() else "сейчас", replyTo = replyingToMessage))
+        messages.add(DemoMessage("Вы", body, true, currentMessageTime(), replyTo = replyingToMessage))
         if (isSupport) {
             messages.add(DemoMessage(chatTitle, getString(R.string.menu_support_answer), false, currentMessageTime(), chatAvatar))
         }
         clearReplyPreview()
         messageInput.text.clear()
         updateComposerActions()
+        persistHistory()
         renderMessages()
     }
 
@@ -939,6 +1242,7 @@ class ChatConversationActivity : AppCompatActivity() {
         android.widget.PopupMenu(this, anchor).apply {
             menu.add(if (muted) "Включить уведомления" else "Выключить уведомления").setOnMenuItemClickListener {
                 muted = !muted
+                storage.updateEntry(chatId) { put("muted", muted) }
                 toast(if (muted) "Уведомления выключены" else "Уведомления включены")
                 true
             }
@@ -961,8 +1265,11 @@ class ChatConversationActivity : AppCompatActivity() {
                     .setMessage("Очистить локальную историю этого диалога?")
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Очистить") { _, _ ->
+                        messages.mapNotNullTo(discardAttachments) { it.attachment }
                         messages.clear()
                         pinnedMessages.clear()
+                        clearReplyPreview()
+                        persistHistory()
                         currentPinnedIndex = 0
                         renderMessages()
                     }
@@ -971,9 +1278,13 @@ class ChatConversationActivity : AppCompatActivity() {
             }
             menu.add("Удалить чат").setOnMenuItemClickListener {
                 AlertDialog.Builder(this@ChatConversationActivity)
-                    .setMessage("Удалить чат из списка (демо)?")
+                    .setMessage("Удалить чат и его локальную историю?")
                     .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Удалить") { _, _ -> finish() }
+                    .setPositiveButton("Удалить") { _, _ ->
+                        storage.delete(chatId)
+                        if (isSupport) getSharedPreferences("support_demo", MODE_PRIVATE).edit().remove("chat").apply()
+                        finish()
+                    }
                     .show()
                 true
             }
@@ -1005,13 +1316,17 @@ class ChatConversationActivity : AppCompatActivity() {
                 .hideSoftInputFromWindow(messageInput.windowToken, 0)
             emojiStickerPanel.visibility = View.VISIBLE
             messageStickerButton.setIconResource(R.drawable.ic_action_keyboard)
-            showPickerPage(PickerPage.EMOJI)
+            showPickerPage(currentPickerPage)
         }
     }
 
-    private fun showKeyboard() {
+    private fun hidePicker() {
         emojiStickerPanel.visibility = View.GONE
         messageStickerButton.setIconResource(R.drawable.ic_action_smile)
+    }
+
+    private fun showKeyboard() {
+        hidePicker()
         messageInput.requestFocus()
         messageInput.post {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -1040,11 +1355,7 @@ class ChatConversationActivity : AppCompatActivity() {
         }
         pickerSearchInput.visibility = if (page == PickerPage.STICKERS) View.GONE else View.VISIBLE
         findViewById<View>(R.id.pickerDivider).visibility = if (page == PickerPage.STICKERS) View.VISIBLE else View.GONE
-        pickerSearchInput.hint = when (page) {
-            PickerPage.EMOJI -> "Поиск эмодзи"
-            PickerPage.GIF -> "Поиск GIF"
-            PickerPage.STICKERS -> "Поиск стикеров"
-        }
+        pickerSearchInput.hint = "Поиск эмодзи"
         buildPickerCategories()
         renderCurrentPickerPage()
     }
@@ -1054,55 +1365,58 @@ class ChatConversationActivity : AppCompatActivity() {
         when (currentPickerPage) {
             PickerPage.EMOJI -> renderEmojiPicker()
             PickerPage.STICKERS -> renderStickerPicker()
-            PickerPage.GIF -> renderGifPicker()
         }
     }
 
     // Категории оформлены короткими символами, чтобы верхняя строка оставалась компактной.
     private fun buildPickerCategories() {
         pickerCategories.removeAllViews()
-        val categories = when (currentPickerPage) {
-            PickerPage.EMOJI -> listOf("◷" to "all", "☺" to "faces", "🐱" to "animals", "🍎" to "food", "⚽" to "activities", "♡" to "symbols", "👨‍💻" to "developer_emoji_png", "⛏️" to "font_minecraft_png")
-            PickerPage.GIF -> listOf("◷" to "recent", "＋" to "add")
-            PickerPage.STICKERS -> listOf("🐦" to "Le Fantasque", "🧙" to "gnomes_vk", "🚂" to "hsr_mem_vk", "🌲" to "stan_gravityfalls")
-        }
+        val categories = if (currentPickerPage == PickerPage.EMOJI) {
+            listOf("◷" to "recent", "☺" to "all", "😄" to "faces", "🐱" to "animals",
+                "🍎" to "food", "⚽" to "activities", "♡" to "symbols", "👨‍💻" to "developer_emoji_png", "⛏️" to "font_minecraft_png")
+        } else listOf("◷" to "recent") + stickerCatalog.keys.map { "" to it }
         categories.forEach { (label, category) ->
-            val categoryView: View = if (currentPickerPage == PickerPage.STICKERS) {
-                val preview = stickerAssets().filter { stickerPackFor(it) == category }.firstOrNull()
+            val selected = if (currentPickerPage == PickerPage.EMOJI) currentEmojiCategory == category
+                else currentStickerPack == category
+            val preview = if (currentPickerPage == PickerPage.STICKERS) stickerCatalog[category]?.firstOrNull()
+                else customEmojiAssets(category).firstOrNull()
+            val categoryTitle = when (category) {
+                "recent" -> "Недавние"
+                "all" -> "Все эмодзи"
+                "faces" -> "Лица и эмоции"
+                "animals" -> "Животные"
+                "food" -> "Еда"
+                "activities" -> "Занятия"
+                "symbols" -> "Символы"
+                else -> preview?.let(::stickerPackTitle) ?: category
+            }
+            val categoryView = if (preview != null) {
                 ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = preview?.let(::stickerPackTitle) ?: category
-                    preview?.let { setImageDrawable(loadStickerDrawable(it, dp(36))) }
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    setImageDrawable(loadStickerDrawable(preview, dp(36), animate = false))
                 }
-            } else {
-                TextView(this).apply {
-                    text = label
-                    textSize = 21f
-                    gravity = Gravity.CENTER
-                    setTextColor(getColor(if (currentPickerPage == PickerPage.EMOJI && currentEmojiCategory == category) R.color.navigation_active else R.color.text_secondary))
-                }
+            } else TextView(this).apply {
+                text = label
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(getColor(R.color.text_primary))
             }
+            categoryView.contentDescription = categoryTitle
+            categoryView.isSelected = selected
+            if (selected) categoryView.setBackgroundResource(R.drawable.bg_circle_surface)
             categoryView.setOnClickListener {
-                if (currentPickerPage == PickerPage.EMOJI) {
-                    currentEmojiCategory = category
-                    buildPickerCategories()
-                    renderCurrentPickerPage()
-                } else if (currentPickerPage == PickerPage.GIF && category == "add") {
-                    openContentPicker("image/gif")
-                } else if (currentPickerPage == PickerPage.STICKERS) {
-                    currentStickerPack = category
-                    buildPickerCategories()
-                    renderCurrentPickerPage()
-                }
+                if (currentPickerPage == PickerPage.EMOJI) currentEmojiCategory = category
+                else currentStickerPack = category
+                if (pickerSearchInput.text.isNotEmpty()) pickerSearchInput.text.clear()
+                buildPickerCategories()
+                renderCurrentPickerPage()
             }
             pickerCategories.addView(categoryView, LinearLayout.LayoutParams(dp(42), dp(44)))
         }
     }
+
     private fun renderEmojiPicker() {
-        if (currentEmojiCategory == "developer_emoji_png" || currentEmojiCategory == "font_minecraft_png") {
-            renderCustomEmojiPicker(currentEmojiCategory)
-            return
-        }
         val allEmojis = listOf(
             "😀","😃","😄","😁","😆","😅","😂","🤣","🥲","😊","😇","🙂","🙃","😉","😍","🥰",
             "😘","😋","😎","🤩","🤔","🤗","😴","😭","😡","🤯","👍","👎","👏","🙌","🙏","💪",
@@ -1116,107 +1430,111 @@ class ChatConversationActivity : AppCompatActivity() {
             "activities" to listOf("⚽","🎵","🎉","✨"),
             "symbols" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","💔","💯","✅","❄️")
         )
-        val base = emojiCategories[currentEmojiCategory] ?: allEmojis
         val query = pickerSearchInput.text.toString().trim()
-        val emojis = base.filter { query.isBlank() || it.contains(query) }
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        emojis.chunked(8).forEach { rowItems ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowItems.forEach { emoji ->
-                row.addView(TextView(this).apply {
-                    text = emoji
-                    textSize = 25f
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    setOnClickListener {
-                        val cursor = messageInput.selectionStart.coerceIn(0, messageInput.text.length)
-                        messageInput.text.insert(cursor, emoji)
-                    }
-                }, LinearLayout.LayoutParams(0, dp(46), 1f))
-            }
-            repeat(8 - rowItems.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(46), 1f)) }
-            grid.addView(row)
+        val base = when {
+            query.isNotEmpty() -> allEmojis + customEmojiCatalog.values.flatten()
+            currentEmojiCategory == "recent" -> recentItems("emoji")
+            currentEmojiCategory in customEmojiCatalog -> customEmojiAssets(currentEmojiCategory)
+            else -> emojiCategories[currentEmojiCategory] ?: allEmojis
         }
-        pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
+        val emojis = base.filter { query.isBlank() || emojiMatches(it, query) }
+        showPickerGrid(emojis, 7, if (query.isBlank()) "Здесь появятся недавние эмодзи" else "Эмодзи не найдены") { item ->
+            val cell = if (item.startsWith("emojis/")) {
+                ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    setImageDrawable(loadStickerDrawable(item, dp(36), animate = false))
+                    contentDescription = item.substringAfterLast('/').substringBeforeLast('.')
+                }
+            } else TextView(this).apply {
+                text = item
+                textSize = 24f
+                gravity = Gravity.CENTER
+            }
+            cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(47))
+            cell
+        }.apply {
+            setOnItemClickListener { _, _, index, _ ->
+                val item = emojis[index]
+                rememberPickerItem("emoji", item)
+                insertPickerText(if (item.startsWith("emojis/")) customEmojiMarker(item) else item)
+            }
+        }
     }
 
     private fun renderStickerPicker() {
-        val query = pickerSearchInput.text.toString().trim()
-        val names = stickerAssets().filter { stickerPackFor(it) == currentStickerPack }
-            .filter { query.isBlank() || it.substringAfterLast('/').substringBeforeLast('.').contains(query, ignoreCase = true) }
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        names.chunked(3).forEach { rowItems ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            rowItems.forEach { name ->
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { sendSticker(name) }
-                }
-                tile.addView(ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Стикер"
-                    setImageDrawable(loadStickerDrawable(name, dp(70)))
-                    setPadding(dp(3), dp(3), dp(3), 0)
-                }, LinearLayout.LayoutParams(dp(72), dp(68)))
-                tile.addView(TextView(this).apply {
-                    text = stickerEmojiFor(name)
-                    textSize = 12f
-                    gravity = Gravity.CENTER
-                    setTextColor(getColor(R.color.text_secondary))
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(18)))
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f))
-            }
-            grid.addView(row)
-        }
-        pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
-    }
-
-    private fun renderGifPicker() {
-        val query = pickerSearchInput.text.toString().trim()
-        val gifs = messages.filter { message ->
-            message.mediaKind == "gif" && message.mediaUri != null &&
-                (query.isBlank() || (message.mediaUri?.lastPathSegment ?: "GIF").contains(query, ignoreCase = true))
-        }
-        if (gifs.isEmpty()) {
-            val empty = LinearLayout(this).apply {
+        val names = if (currentStickerPack == "recent") recentItems("stickers")
+            else stickerCatalog[currentStickerPack].orEmpty()
+        showPickerGrid(names, 3, "Здесь появятся недавние стикеры") { name ->
+            LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-            }
-            empty.addView(TextView(this).apply {
-                text = "GIF из файлов чата появятся здесь"
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.text_secondary))
-            })
-            empty.addView(Button(this).apply {
-                text = "Выбрать GIF"
-                setOnClickListener { openContentPicker("image/gif") }
-            })
-            pickerContent.addView(empty)
-            return
-        }
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        gifs.chunked(3).forEach { rowGifs ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowGifs.forEach { message ->
-                val image = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    setImageDrawable(message.mediaUri?.let { loadGifDrawable(it, dp(84)) })
-                    setOnClickListener { message.mediaUri?.let(::sendGif) }
-                }
-                row.addView(image, LinearLayout.LayoutParams(0, dp(84), 1f).apply {
-                    marginEnd = dp(4)
-                    bottomMargin = dp(4)
+                layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(88))
+                val reaction = stickerEmojiFor(name)
+                contentDescription = "Стикер " + reaction
+                addView(ImageView(this@ChatConversationActivity).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageDrawable(loadStickerDrawable(name, dp(70), animate = false))
+                }, LinearLayout.LayoutParams(dp(72), dp(68)))
+                addView(TextView(this@ChatConversationActivity).apply {
+                    text = reaction
+                    gravity = Gravity.CENTER
+                    textSize = 12f
                 })
             }
-            grid.addView(row)
+        }.setOnItemClickListener { _, _, index, _ -> sendSticker(names[index]) }
+    }
+
+    private fun showPickerGrid(items: List<String>, columns: Int, empty: String,
+                               createCell: (String) -> View): android.widget.GridView {
+        val grid = android.widget.GridView(this).apply {
+            numColumns = columns
+            stretchMode = android.widget.GridView.STRETCH_COLUMN_WIDTH
+            adapter = object : android.widget.BaseAdapter() {
+                override fun getCount() = items.size
+                override fun getItem(position: Int) = items[position]
+                override fun getItemId(position: Int) = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup) =
+                    createCell(getItem(position))
+            }
         }
-        pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
+        if (items.isEmpty()) pickerContent.addView(TextView(this).apply {
+            text = empty
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(dp(16), dp(22), dp(16), dp(16))
+        }, FrameLayout.LayoutParams(-1, -2))
+        else pickerContent.addView(grid, FrameLayout.LayoutParams(-1, -1))
+        return grid
+    }
+
+    private fun recentItems(category: String) =
+        JSONArray(pickerPreferences.getString(category, "[]")).strings()
+
+    private fun rememberPickerItem(category: String, item: String) {
+        val items = (listOf(item) + recentItems(category)).distinct().take(24)
+        pickerPreferences.edit().putString(category, JSONArray(items).toString()).apply()
+    }
+
+    private fun emojiMatches(emoji: String, query: String): Boolean {
+        if (emoji.contains(query, ignoreCase = true)) return true
+        val names = when (emoji) {
+            "😀", "😃", "😄", "🙂", "😊" -> "улыбка радость smile happy"
+            "😂", "🤣", "😅" -> "смех смешно laugh"
+            "❤️", "💔", "😍", "🥰", "😘" -> "сердце любовь heart love"
+            "😭", "🥲" -> "слёзы грусть печаль cry sad"
+            "👍", "👎" -> "палец нравится thumb like"
+            "🔥" -> "огонь fire"
+            "🎉", "🥳" -> "праздник birthday party"
+            "❄️" -> "снег снежинка snow"
+            "☕" -> "кофе чай coffee"
+            "🐱" -> "кот кошка cat"
+            "🐶" -> "собака пёс dog"
+            else -> ""
+        }
+        val unicode = emoji.takeUnless { it.startsWith("emojis/") }
+            ?.let { Character.getName(it.codePointAt(0)) }.orEmpty()
+        return (names + " " + unicode).contains(query, ignoreCase = true)
     }
 
     private fun imageAssetsUnder(root: String): List<String> {
@@ -1233,11 +1551,9 @@ class ChatConversationActivity : AppCompatActivity() {
         return result.sortedWith(compareBy<String>({ it.substringAfterLast('/').substringBeforeLast('.').toIntOrNull() ?: Int.MAX_VALUE }, { it }))
     }
 
-    private fun stickerAssets(): List<String> = imageAssetsUnder("stickers")
-    private fun customEmojiAssets(pack: String): List<String> = imageAssetsUnder("emojis/$pack")
+    private fun customEmojiAssets(pack: String) = customEmojiCatalog[pack].orEmpty()
 
-    private fun packAssets(pack: String): List<String> = if (pack == "developer_emoji_png" || pack == "font_minecraft_png") customEmojiAssets(pack)
-        else stickerAssets().filter { stickerPackFor(it) == pack }
+    private fun packAssets(pack: String) = stickerCatalog[pack].orEmpty()
 
     private fun customEmojiMarker(assetPath: String): String = "[[emoji:$assetPath]]"
 
@@ -1251,7 +1567,8 @@ class ChatConversationActivity : AppCompatActivity() {
             val end = source.indexOf("]]", start + 8)
             if (end < 0) break
             val assetPath = source.substring(start + 8, end)
-            val drawable = loadStickerDrawable(assetPath, sizePx)
+            val drawable = if (customEmojiAssets(assetPath.substringAfter('/').substringBefore('/')).contains(assetPath))
+                loadStickerDrawable(assetPath, sizePx, animate = false) else null
             if (drawable != null) {
                 drawable.setBounds(0, 0, sizePx, sizePx)
                 result.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), start, end + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -1260,36 +1577,32 @@ class ChatConversationActivity : AppCompatActivity() {
         }
         return result
     }
-    private fun insertCustomEmoji(assetPath: String) {
-        val marker = customEmojiMarker(assetPath)
-        val cursor = messageInput.selectionStart.coerceIn(0, messageInput.text.length)
-        val updated = android.text.SpannableStringBuilder(messageInput.text).insert(cursor, marker)
-        val drawable = loadStickerDrawable(assetPath, dp(28))
-        if (drawable != null) {
-            drawable.setBounds(0, 0, dp(28), dp(28))
-            updated.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), cursor, cursor + marker.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    private fun insertPickerText(value: String) {
+        val input = messageInput.text
+        BaseInputConnection.removeComposingSpans(input)
+        val selectionStart = messageInput.selectionStart.takeIf { it >= 0 } ?: input.length
+        val selectionEnd = messageInput.selectionEnd.takeIf { it >= 0 } ?: selectionStart
+        var start = minOf(selectionStart, selectionEnd).coerceIn(0, input.length)
+        var end = maxOf(selectionStart, selectionEnd).coerceIn(start, input.length)
+        // Android сообщает смежные ImageSpan даже для курсора без выделения.
+        // Расширяем диапазон только при фактическом пересечении с эмодзи.
+        input.getSpans(start, end, android.text.style.ImageSpan::class.java).forEach { span ->
+            val spanStart = input.getSpanStart(span)
+            val spanEnd = input.getSpanEnd(span)
+            if (spanStart < end && spanEnd > start) {
+                if (start == end) {
+                    start = spanEnd
+                    end = spanEnd
+                } else {
+                    start = minOf(start, spanStart)
+                    end = maxOf(end, spanEnd)
+                }
+            }
         }
-        messageInput.setText(updated)
-        messageInput.setSelection((cursor + marker.length).coerceAtMost(messageInput.text.length))
+        input.replace(start, end, formatCustomEmojiText(value, dp(28)))
+        messageInput.setSelection((start + value.length).coerceAtMost(input.length))
     }
-    private fun renderCustomEmojiPicker(pack: String) {
-        val names = customEmojiAssets(pack)
-        val grid = android.widget.GridLayout(this).apply { columnCount = 6 }
-        names.forEach { name ->
-            grid.addView(ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = name.substringAfterLast('/')
-                setImageDrawable(loadStickerDrawable(name, dp(38)))
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                setOnClickListener { insertCustomEmoji(name) }
-            }, android.widget.GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(48)
-                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-            })
-        }
-        pickerContent.addView(android.widget.ScrollView(this).apply { addView(grid) })
-    }
+
     private fun stickerPackFor(assetPath: String): String = when {
         assetPath.contains("/gnomes_vk/") -> "gnomes_vk"
         assetPath.contains("/hsr_mem_vk/") -> "hsr_mem_vk"
@@ -1309,7 +1622,11 @@ class ChatConversationActivity : AppCompatActivity() {
     }
     private fun sendSticker(assetPath: String) {
         if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
-        messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "sticker", mediaSource = assetPath, stickerEmoji = stickerEmojiFor(assetPath)))
+        rememberPickerItem("stickers", assetPath)
+        messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", replyTo = replyingToMessage,
+            mediaKind = "sticker", mediaSource = assetPath, stickerEmoji = stickerEmojiFor(assetPath)))
+        clearReplyPreview()
+        persistHistory()
         renderMessages()
     }
 
@@ -1326,53 +1643,16 @@ class ChatConversationActivity : AppCompatActivity() {
         else -> "😊"
     }
 
-    private fun sendImage(uri: Uri) {
-        val name = queryDisplayName(uri)
-        messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "image", mediaUri = uri, fileName = name))
-        renderMessages()
-    }
-
-    private fun sendFile(uri: Uri, mimeType: String?) {
-        val name = queryDisplayName(uri)
-        val size = queryFileSize(uri)
-        messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "file", mediaUri = uri, fileName = name, fileSizeLabel = formatFileSize(size), fileMimeType = mimeType))
-        renderMessages()
-    }
-
-    private fun queryDisplayName(uri: Uri): String = runCatching {
-        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Вложение"
-    }.getOrDefault("Вложение")
-
-    private fun queryFileSize(uri: Uri): Long = runCatching {
-        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
-        } ?: 0L
-    }.getOrDefault(0L)
-
-    private fun formatFileSize(bytes: Long): String = when {
-        bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024f * 1024f))
-        bytes >= 1024L -> "%.1f KB".format(bytes / 1024f)
-        bytes > 0L -> "$bytes B"
-        else -> "Файл"
-    }
-
-    private fun sendGif(uri: Uri) {
-        messages.add(DemoMessage("Вы", "", true, currentMessageTime(), "Я", mediaKind = "gif", mediaUri = uri, fileName = queryDisplayName(uri)))
-        renderMessages()
-    }
-
     private fun currentMessageTime(): String =
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
 
-    private fun loadStickerDrawable(assetPath: String, maxSize: Int): android.graphics.drawable.Drawable? = runCatching {
+    private fun loadStickerDrawable(assetPath: String, maxSize: Int, animate: Boolean = true): android.graphics.drawable.Drawable? = runCatching {
         val source = ImageDecoder.createSource(assets, assetPath)
         ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
             val ratio = minOf(maxSize.toFloat() / info.size.width, maxSize.toFloat() / info.size.height, 1f)
             decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1), (info.size.height * ratio).toInt().coerceAtLeast(1))
         }.also {
-            if (it is AnimatedImageDrawable && motion != Motion.SAVER) {
+            if (animate && it is AnimatedImageDrawable && motion != Motion.SAVER) {
                 if (motion == Motion.REDUCED) it.repeatCount = 0
                 it.start()
             }
@@ -1399,241 +1679,529 @@ class ChatConversationActivity : AppCompatActivity() {
         "file" -> message.fileName ?: "Файл"
         "voice" -> "Голосовое сообщение · " + formatDuration(message.durationSeconds ?: 1f)
         "video_note" -> "Видеокружок · " + formatDuration(message.durationSeconds ?: 1f)
-        else -> message.body
+        else -> message.body.replace(Regex("\\[\\[emoji:[^]]+]]"), "◉")
     }
 
-    // Удержание запускает fake-запись, короткое нажатие переключает voice/video-note режимы.
-    private fun configureFakeRecordingControls() {
+    private fun configureRecordingControls() {
         voiceRecordingBar = findViewById(R.id.voiceRecordingBar)
         videoNoteRecordingOverlay = findViewById(R.id.videoNoteRecordingOverlay)
         voiceRecordingTimer = findViewById(R.id.voiceRecordingTimer)
         videoNoteRecordingTimer = findViewById(R.id.videoNoteRecordingTimer)
-        voiceRecordingLock = findViewById(R.id.voiceRecordingLock)
-        videoNoteRecordingLock = findViewById(R.id.videoNoteLock)
+        voiceRecordingHint = findViewById(R.id.voiceRecordingHint)
+        videoRecordingHint = findViewById(R.id.videoNoteRecordingHint)
+        recordingLock = findViewById(R.id.recordingLock)
         voiceRecordingSend = findViewById(R.id.voiceRecordingSend)
         videoNoteRecordingSend = findViewById(R.id.videoNoteSend)
+        recordingWave = findViewById(R.id.voiceRecordingWave)
+        recordingStop = findViewById<View>(R.id.voiceRecordingStop).apply {
+            setOnClickListener { finishRecording() }
+        }
+        findViewById<PreviewView>(R.id.videoNotePreview).implementationMode = PreviewView.ImplementationMode.COMPATIBLE
 
-        findViewById<TextView>(R.id.voiceRecordingCancel).setOnClickListener { cancelFakeRecording() }
-        findViewById<TextView>(R.id.videoNoteCancel).setOnClickListener { cancelFakeRecording() }
-        voiceRecordingLock.setOnClickListener { toggleRecordingLock() }
-        videoNoteRecordingLock.setOnClickListener { toggleRecordingLock() }
-        voiceRecordingSend.setOnClickListener { finishFakeRecording() }
-        videoNoteRecordingSend.setOnClickListener { finishFakeRecording() }
+        findViewById<View>(R.id.voiceRecordingCancel).setOnClickListener { cancelRecording() }
+        findViewById<View>(R.id.videoNoteCancel).setOnClickListener { cancelRecording() }
+        recordingLock.setOnClickListener { lockRecording() }
+        voiceRecordingSend.setOnClickListener { finishRecording(sendNow = true) }
+        videoNoteRecordingSend.setOnClickListener { finishRecording(sendNow = true) }
 
-        voiceButton.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    initialTouchX = event.rawX
-                    initialTouchY = event.rawY
-                    holdTriggered = false
-                    pendingHold = Runnable {
-                        holdTriggered = true
-                        startFakeRecording()
-                    }.also { recordingHandler.postDelayed(it, 320L) }
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (fakeRecording && !recordingLocked && event.rawY < initialTouchY - dp(84)) {
-                        toggleRecordingLock()
-                    }
-                    if (fakeRecording && event.rawX < initialTouchX - dp(96)) cancelFakeRecording()
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    pendingHold?.let(recordingHandler::removeCallbacks)
-                    pendingHold = null
-                    if (!holdTriggered) {
-                        voiceButton.performClick()
-                        toggleRecordingMode()
-                    } else if (fakeRecording && !recordingLocked) finishFakeRecording()
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    pendingHold?.let(recordingHandler::removeCallbacks)
-                    pendingHold = null
-                    if (fakeRecording && !recordingLocked) cancelFakeRecording()
-                    true
-                }
-                else -> true
+        updateRecordingIcon()
+        voiceButton.setOnClickListener { if (!recordingActive) toggleRecordingMode() }
+        voiceButton.setOnLongClickListener {
+            if (!recordingActive && !recordingReview && !isBlocked) {
+                startRecording()
+                lockRecording()
             }
+            true
+        }
+        onBackPressedDispatcher.addCallback(this) {
+            when {
+                recordingActive -> cancelRecording()
+                emojiStickerPanel.visibility == View.VISIBLE -> hidePicker()
+                else -> finish()
+            }
+        }
+        voiceButton.setOnTouchListener { _, event -> handleRecordingTouch(event) }
+    }
+
+    private fun handleRecordingTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (recordingActive || recordingReview || isBlocked) return true
+                recordingPointer = event.getPointerId(0)
+                initialTouchX = event.rawX
+                initialTouchY = event.rawY
+                touchX = initialTouchX
+                touchY = initialTouchY
+                holdTriggered = false
+                voiceButton.parent.requestDisallowInterceptTouchEvent(true)
+                voiceButton.isPressed = true
+                pendingHold = Runnable {
+                    pendingHold = null
+                    holdTriggered = true
+                    startRecording()
+                    if (touchY < initialTouchY || touchX < initialTouchX) updateRecordingGesture()
+                }.also { recordingHandler.postDelayed(it, 280L) }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(recordingPointer)
+                if (index >= 0) {
+                    touchX = event.getRawX(index)
+                    touchY = event.getRawY(index)
+                    updateRecordingGesture()
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val index = event.actionIndex
+                if (event.getPointerId(index) != recordingPointer) return true
+                touchX = event.getRawX(index)
+                touchY = event.getRawY(index)
+                updateRecordingGesture()
+                releaseRecordingPointer()
+                if (recordingActive && !recordingLocked) {
+                    finishRecording()
+                } else if (!holdTriggered) {
+                    val slop = ViewConfiguration.get(this).scaledTouchSlop
+                    if (kotlin.math.abs(touchX - initialTouchX) <= slop &&
+                        kotlin.math.abs(touchY - initialTouchY) <= slop
+                    ) voiceButton.performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                releaseRecordingPointer()
+                if (recordingActive && !recordingLocked) cancelRecording()
+            }
+        }
+        return true
+    }
+
+    private fun releaseRecordingPointer() {
+        recordingPointer = -1
+        pendingHold?.let(recordingHandler::removeCallbacks)
+        pendingHold = null
+        voiceButton.isPressed = false
+        voiceButton.parent.requestDisallowInterceptTouchEvent(false)
+    }
+
+    private fun updateRecordingGesture() {
+        if (!recordingActive || recordingLocked) return
+        val up = (initialTouchY - touchY).coerceAtLeast(0f)
+        val left = (initialTouchX - touchX).coerceAtLeast(0f)
+        val lockDistance = dp(52)
+        if (up >= lockDistance && up >= left * 0.7f) {
+            lockRecording()
+            return
+        }
+        if (left >= dp(96)) {
+            cancelRecording()
+            return
+        }
+        if (motion == Motion.ALL && ValueAnimator.areAnimatorsEnabled()) {
+            val progress = (up / lockDistance).coerceIn(0f, 1f)
+            recordingLock.animate().cancel()
+            recordingLock.alpha = 1f
+            recordingLock.translationY = dp(12) * (1f - progress)
+            val scale = 0.94f + 0.14f * progress
+            recordingLock.scaleX = scale
+            recordingLock.scaleY = scale
         }
     }
 
     private fun toggleRecordingMode() {
-        if (fakeRecording) return
+        if (recordingActive || recordingReview) return
         videoNoteMode = !videoNoteMode
-        voiceButton.setIconResource(if (videoNoteMode) R.drawable.ic_action_camera else R.drawable.ic_action_mic)
-        voiceButton.contentDescription = if (videoNoteMode) "Удерживайте для записи видеокружка" else "Удерживайте для записи голосового"
+        updateRecordingIcon()
+        updateComposerActions()
         toast(if (videoNoteMode) "Режим видеокружка" else "Режим голосового сообщения")
     }
 
-    private fun startFakeRecording() {
-        if (fakeRecording) return
-        fakeRecording = true
-        recordingLocked = false
-        recordingIsVideoNote = videoNoteMode
-        recordingStartedAt = SystemClock.elapsedRealtime()
-        voiceRecordingSend.visibility = View.GONE
-        videoNoteRecordingSend.visibility = View.GONE
-        voiceRecordingLock.text = "🔒"
-        videoNoteRecordingLock.text = "🔒"
-        voiceRecordingBar.visibility = if (recordingIsVideoNote) View.GONE else View.VISIBLE
-        videoNoteRecordingOverlay.visibility = if (recordingIsVideoNote) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.videoNotePreview).text = chatAvatar.take(2)
-        voiceButton.setIconResource(R.drawable.ic_action_stop)
-        updateFakeRecordingTimer()
+    private fun updateRecordingIcon() {
+        voiceButton.setIconResource(if (videoNoteMode) R.drawable.ic_action_camera else R.drawable.ic_action_mic)
+        cameraSwitch.contentDescription = getString(if (preferFrontCamera) R.string.recording_switch_to_rear else R.string.recording_switch_to_front)
+        voiceButton.contentDescription = if (videoNoteMode) "Удерживайте для записи видеокружка" else "Удерживайте для записи голосового"
     }
 
-    private val recordingTimerTick = object : Runnable {
-        override fun run() {
-            if (!fakeRecording) return
-            updateFakeRecordingTimer()
-            recordingHandler.postDelayed(this, 100L)
-        }
-    }
-
-    private fun updateFakeRecordingTimer() {
-        val elapsed = (SystemClock.elapsedRealtime() - recordingStartedAt).coerceAtLeast(0L)
-        if (recordingIsVideoNote && elapsed >= 60_000L) {
-            finishFakeRecording()
+    private fun startRecording() {
+        val missing = missingNotePermissions(videoNoteMode)
+        if (missing.isNotEmpty()) {
+            releaseRecordingPointer()
+            videoPermissionRequested = videoNoteMode
+            requestCapturePermissions.launch(missing)
             return
         }
-        val totalTenths = (elapsed / 100L).toInt()
-        val label = "● %02d:%02d,%d".format(
-            totalTenths / 600,
-            (totalTenths / 10) % 60,
-            totalTenths % 10
-        )
+        stopPlayback()
+        hidePicker()
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(messageInput.windowToken, 0)
+        recordingActive = true
+        finishingCapture = false
+        sendOnFinalize = false
+        recordingLocked = false
+        recordingIsVideoNote = videoNoteMode
+        messageInput.isEnabled = false
+        findViewById<View>(R.id.messageAttach).isEnabled = false
+        messageStickerButton.isEnabled = false
+        cameraSwitch.isEnabled = false
+        recordingWave.reset(motion == Motion.ALL)
+        recordingWave.visibility = View.INVISIBLE
+        voiceRecordingHint.visibility = View.VISIBLE
+        voiceRecordingHint.setText(R.string.recording_starting)
+        videoRecordingHint.setText(R.string.recording_starting)
+        voiceRecordingTimer.text = "0:00"
+        videoNoteRecordingTimer.text = "0:00"
+        setCaptureActionsEnabled(false)
+        recordingLock.isClickable = true
+        recordingLock.setIconResource(R.drawable.ic_recording_lock_open)
+        recordingLock.iconTint = ColorStateList.valueOf(getColor(R.color.text_primary))
+        recordingLock.backgroundTintList = ColorStateList.valueOf(getColor(R.color.surface_secondary))
+        recordingLock.contentDescription = getString(R.string.recording_lock)
+        setRecordingSurfaceVisible(if (recordingIsVideoNote) videoNoteRecordingOverlay else voiceRecordingBar, true)
+        setRecordingSurfaceVisible(recordingLock, true)
+        voiceButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+
+        val preview = if (recordingIsVideoNote) findViewById<PreviewView>(R.id.videoNotePreview) else null
+        noteCapture.start(recordingIsVideoNote, preferFrontCamera, preview, onStart = {
+            setCaptureActionsEnabled(true)
+            voiceRecordingHint.visibility = View.GONE
+            recordingWave.visibility = View.VISIBLE
+            videoRecordingHint.setText(if (recordingLocked) R.string.recording_locked else R.string.recording_swipe_to_lock)
+            updateRecordingTimer()
+        }, onFinish = ::onCaptureFinished)
+    }
+
+    private fun setCaptureActionsEnabled(enabled: Boolean) {
+        recordingStop.isEnabled = enabled
+        voiceRecordingSend.isEnabled = enabled
+        videoNoteRecordingSend.isEnabled = enabled
+    }
+
+    private val recordingTimerTick = Runnable { if (recordingActive && !finishingCapture) updateRecordingTimer() }
+
+    private fun updateRecordingTimer() {
+        val elapsed = noteCapture.elapsedMs
+        if (elapsed >= (if (recordingIsVideoNote) 60_000L else 180_000L)) {
+            finishRecording()
+            return
+        }
+        val seconds = elapsed / 1000
+        val label = "%d:%02d".format(seconds / 60, seconds % 60)
         voiceRecordingTimer.text = label
         videoNoteRecordingTimer.text = label
+        if (!recordingIsVideoNote) recordingWave.addSample(noteCapture.amplitude())
+        recordingHandler.postDelayed(recordingTimerTick, RecordingWaveformView.SAMPLE_MS)
+    }
+
+    private fun lockRecording() {
+        if (!recordingActive || recordingLocked) return
+        recordingLocked = true
+        recordingLock.setIconResource(R.drawable.ic_recording_lock_closed)
+        recordingLock.iconTint = ColorStateList.valueOf(getColor(R.color.on_accent))
+        recordingLock.backgroundTintList = ColorStateList.valueOf(getColor(R.color.navigation_active))
+        recordingLock.contentDescription = getString(R.string.recording_locked)
+        recordingLock.isClickable = false
+        voiceRecordingHint.setText(R.string.recording_locked)
+        videoRecordingHint.setText(R.string.recording_locked)
+        recordingLock.animate().cancel()
+        recordingLock.alpha = 1f
+        if (motion == Motion.ALL && ValueAnimator.areAnimatorsEnabled()) {
+            recordingLock.scaleX = 1.14f
+            recordingLock.scaleY = 1.14f
+            recordingLock.animate().scaleX(1f).scaleY(1f).translationY(0f)
+                .setDuration(220L).setInterpolator(DecelerateInterpolator()).start()
+        }
+        recordingLock.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
+
+    private fun setRecordingSurfaceVisible(view: View, visible: Boolean, animate: Boolean = true) {
+        view.animate().cancel()
+        val motionMode = motion
+        if (!animate || motionMode == Motion.SAVER || !ValueAnimator.areAnimatorsEnabled()) {
+            view.alpha = 1f
+            view.translationY = 0f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            view.visibility = if (visible) View.VISIBLE else View.GONE
+            return
+        }
+        val offset = if (motionMode == Motion.ALL && view !== videoNoteRecordingOverlay) dp(10).toFloat() else 0f
+        if (visible) {
+            view.alpha = 0f
+            view.translationY = offset
+            view.scaleX = 1f
+            view.scaleY = 1f
+            view.visibility = View.VISIBLE
+            view.animate().alpha(1f).translationY(0f)
+                .setDuration(180L).setInterpolator(recordingEasing).start()
+        } else if (view.visibility == View.VISIBLE) {
+            view.animate().alpha(0f).translationY(offset)
+                .setDuration(130L).setInterpolator(recordingEasing)
+                .withEndAction { view.visibility = View.GONE }
+                .start()
+        }
+    }
+
+    private fun finishRecording(sendNow: Boolean = false) {
+        if (!recordingActive || finishingCapture) return
+        finishingCapture = true
+        sendOnFinalize = sendNow
+        setCaptureActionsEnabled(false)
         recordingHandler.removeCallbacks(recordingTimerTick)
-        recordingHandler.postDelayed(recordingTimerTick, 100L)
+        noteCapture.finish()
     }
 
-    private fun toggleRecordingLock() {
-        if (!fakeRecording) return
-        recordingLocked = !recordingLocked
-        voiceRecordingLock.text = if (recordingLocked) "🔓" else "🔒"
-        videoNoteRecordingLock.text = if (recordingLocked) "🔓" else "🔒"
-        voiceRecordingSend.visibility = if (recordingLocked && !recordingIsVideoNote) View.VISIBLE else View.GONE
-        videoNoteRecordingSend.visibility = if (recordingLocked && recordingIsVideoNote) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.voiceRecordingHint).text =
-            if (recordingLocked) "Запись продолжается" else "← Влево — отмена"
+    private fun onCaptureFinished(captured: CapturedNote?) {
+        val sendNow = sendOnFinalize
+        resetRecording()
+        if (captured == null) {
+            toast(getString(R.string.recording_failed))
+            return
+        }
+        if (sendNow) {
+            sendRecordedNote(captured)
+            return
+        }
+        val video = captured.video
+        val note = recordedMessage(captured, Uri.fromFile(captured.file))
+        val preview = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            if (video) addView(createVideoNoteView(note, preview = true), LinearLayout.LayoutParams(dp(164), dp(164)))
+            else addView(createVoiceNoteView(note, preview = true), LinearLayout.LayoutParams(-1, -2))
+        }
+        recordingReview = true
+        previewDialog = AlertDialog.Builder(this)
+            .setTitle(if (video) "Видеокружок" else "Голосовое сообщение")
+            .setView(preview)
+            .setNegativeButton("Удалить", null)
+            .setPositiveButton("Отправить") { _, _ ->
+                stopPlayback()
+                sendRecordedNote(captured)
+            }
+            .setOnDismissListener {
+                stopPlayback()
+                captured.file.delete()
+                recordingReview = false
+                previewDialog = null
+            }
+            .show()
     }
 
-    private fun finishFakeRecording() {
-        if (!fakeRecording) return
-        val durationSeconds = ((SystemClock.elapsedRealtime() - recordingStartedAt) / 1000f).coerceAtLeast(1f)
-        val isVideo = recordingIsVideoNote
-        resetFakeRecording()
-        messages.add(
-            DemoMessage(
-                sender = "Вы",
-                body = "",
-                isOutgoing = true,
-                time = currentMessageTime(),
-                avatar = "Я",
-                mediaKind = if (isVideo) "video_note" else "voice",
-                durationSeconds = durationSeconds
-            )
-        )
-        renderMessages()
+    private fun recordedMessage(note: CapturedNote, uri: Uri?, attachment: String? = null) =
+        DemoMessage("Вы", "", true, currentMessageTime(), replyTo = replyingToMessage,
+            mediaKind = if (note.video) "video_note" else "voice", durationSeconds = note.durationMs / 1000f,
+            mediaUri = uri, fileMimeType = note.mime, fileName = note.displayName, attachment = attachment)
+
+    private fun sendRecordedNote(note: CapturedNote) {
+        if (isBlocked) {
+            note.file.delete()
+            return
+        }
+        try {
+            val file = storage.saveRecording(chatId, note)
+            messages.add(recordedMessage(note, storage.attachmentUri(chatId, file.key, file.name), file.key))
+            clearReplyPreview()
+            persistHistory()
+            renderMessages()
+        } catch (_: Exception) {
+            note.file.delete()
+            toast(getString(R.string.recording_save_failed))
+        }
     }
 
-    private fun cancelFakeRecording() {
-        if (!fakeRecording) return
-        resetFakeRecording()
+    private fun cancelRecording() {
+        if (!recordingActive) return
+        resetRecording()
         toast("Запись удалена")
     }
 
-    private fun resetFakeRecording() {
-        fakeRecording = false
+    private fun resetRecording(animate: Boolean = true) {
+        noteCapture.cancel()
+        recordingActive = false
+        finishingCapture = false
         recordingLocked = false
         recordingHandler.removeCallbacks(recordingTimerTick)
-        pendingHold?.let(recordingHandler::removeCallbacks)
-        pendingHold = null
-        voiceRecordingBar.visibility = View.GONE
-        videoNoteRecordingOverlay.visibility = View.GONE
-        voiceRecordingSend.visibility = View.GONE
-        videoNoteRecordingSend.visibility = View.GONE
-        voiceRecordingLock.text = "🔒"
-        videoNoteRecordingLock.text = "🔒"
-        voiceButton.setIconResource(if (videoNoteMode) R.drawable.ic_action_camera else R.drawable.ic_action_mic)
+        releaseRecordingPointer()
+        setRecordingSurfaceVisible(voiceRecordingBar, false, animate)
+        setRecordingSurfaceVisible(videoNoteRecordingOverlay, false, animate)
+        setRecordingSurfaceVisible(recordingLock, false, animate)
+        messageInput.isEnabled = true
+        findViewById<View>(R.id.messageAttach).isEnabled = true
+        messageStickerButton.isEnabled = true
+        cameraSwitch.isEnabled = true
+        updateRecordingIcon()
     }
 
-    private fun createVoiceNoteView(message: DemoMessage): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
+    private fun createVoiceNoteView(message: DemoMessage, preview: Boolean = false): View {
+        val duration = message.durationSeconds ?: 1f
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val play = TextView(this).apply {
-            text = if (message.isPlaying) "Ⅱ" else "▶"
             textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(getColor(R.color.on_accent))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(getColor(R.color.navigation_active))
-            }
-            setOnClickListener {
-                message.isPlaying = !message.isPlaying
-                text = if (message.isPlaying) "Ⅱ" else "▶"
-            }
+            setBackgroundResource(R.drawable.bg_circle_accent)
         }
-        row.addView(play, LinearLayout.LayoutParams(dp(42), dp(42)))
-        row.addView(TextView(this).apply {
-            text = "▁▃▅▂▆▄▇▃▅▂▄▆▃▇▅▂▆▄▃▅▁▆▃▅▇▂▄▆▃▅▂"
-            textSize = 15f
-            setTextColor(getColor(R.color.navigation_active))
-            maxLines = 1
-            setPadding(dp(10), 0, dp(8), 0)
-        }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        row.addView(TextView(this).apply {
-            text = formatDuration(message.durationSeconds ?: 1f)
+        row.addView(play, LinearLayout.LayoutParams(dp(44), dp(44)))
+        val timeline = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), 0, 0, 0)
+        }
+        val seek = SeekBar(this).apply {
+            max = (duration * 1000f).toInt()
+            contentDescription = "Позиция воспроизведения"
+        }
+        val time = TextView(this).apply {
             textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
+            setPadding(dp(10), 0, 0, 0)
+        }
+        timeline.addView(seek, LinearLayout.LayoutParams(-1, dp(36)))
+        timeline.addView(time)
+        row.addView(timeline, LinearLayout.LayoutParams(0, -2, 1f))
+        val uri = message.mediaUri
+        val draw: (Float, Boolean) -> Unit = { elapsed, playing ->
+            play.text = if (playing) "Ⅱ" else "▶"
+            play.contentDescription = if (playing) "Пауза" else "Воспроизвести сообщение"
+            time.text = if (elapsed > 0) "${formatDuration(elapsed)} / ${formatDuration(duration)}"
+                else formatDuration(duration) + if (uri == null) " · Демо" else ""
+            seek.progress = (elapsed * 1000f).toInt()
+        }
+        val seekTo: (Float) -> Unit
+        if (uri != null) {
+            val controls = notePlayer.Controls(uri, null, draw)
+            play.setOnClickListener {
+                playback?.stop()
+                playback = null
+                controls.toggle()
+            }
+            seekTo = controls::seek
+        } else {
+            val demo = DemoPlayback(duration, draw)
+            play.setOnClickListener { demo.toggle() }
+            seekTo = demo::seek
+        }
+        if (!preview) play.setOnLongClickListener { showMessageActions(play, message); true }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) seekTo(progress / 1000f)
+            }
+            override fun onStartTrackingTouch(view: SeekBar) = Unit
+            override fun onStopTrackingTouch(view: SeekBar) = Unit
         })
         return row
     }
 
-    private fun createVideoNoteView(message: DemoMessage): View {
+    private fun createVideoNoteView(message: DemoMessage, preview: Boolean = false): View {
+        val duration = message.durationSeconds ?: 1f
         val circle = FrameLayout(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(getColor(R.color.surface_secondary))
-                setStroke(dp(3), getColor(R.color.navigation_active))
-            }
+            background = getDrawable(R.drawable.bg_avatar)
             clipToOutline = true
-            isClickable = true
-            setOnClickListener {
-                message.isPlaying = !message.isPlaying
-                findViewWithTag<TextView>("video-play-" + message.time)?.text =
-                    if (message.isPlaying) "Ⅱ" else "▶"
+            isFocusable = true
+        }
+        val progress = CircularProgressIndicator(this).apply {
+            indicatorSize = dp(154)
+            trackThickness = dp(3)
+            max = 1000
+            setIndicatorColor(getColor(R.color.navigation_active))
+            trackColor = getColor(R.color.outline)
+        }
+        val uri = message.mediaUri
+        val texture = if (uri != null) TextureView(this).also {
+            circle.addView(it, FrameLayout.LayoutParams(-1, -1))
+        } else null
+        circle.addView(progress, FrameLayout.LayoutParams(-1, -1))
+        val icon = TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 28f
+            setTextColor(getColor(R.color.avatar_foreground))
+        }
+        circle.addView(icon, FrameLayout.LayoutParams(-1, -1))
+        val time = TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 12f
+            setTextColor(getColor(R.color.avatar_foreground))
+        }
+        circle.addView(time, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM).apply {
+            bottomMargin = dp(15)
+        })
+        val draw: (Float, Boolean) -> Unit = { elapsed, playing ->
+            icon.text = if (playing) { if (uri == null) "Ⅱ" else "" } else "▶"
+            if (uri != null) {
+                val contrast = getColor(R.color.white)
+                icon.setTextColor(contrast)
+                time.setTextColor(contrast)
+                icon.setShadowLayer(dp(4).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
+                time.setShadowLayer(dp(4).toFloat(), 0f, 0f, android.graphics.Color.BLACK)
+            }
+            time.text = (if (uri == null) "Демо · " else "") + formatDuration(if (elapsed == 0f) duration else elapsed)
+            circle.contentDescription = if (playing) "Пауза" else "Воспроизвести кружок"
+            progress.progress = (elapsed / duration * 1000f).toInt()
+        }
+        if (uri != null) {
+            val controls = notePlayer.Controls(uri, texture, draw)
+            circle.setOnClickListener {
+                playback?.stop()
+                playback = null
+                controls.toggle()
+            }
+        } else {
+            val demo = DemoPlayback(duration, draw)
+            circle.setOnClickListener { demo.toggle() }
+        }
+        if (!preview) circle.setOnLongClickListener { showMessageActions(circle, message); true }
+        return circle
+    }
+
+    private fun stopPlayback() {
+        notePlayer.stop()
+        playback?.stop()
+        playback = null
+    }
+
+    private inner class DemoPlayback(private val duration: Float, private val draw: (Float, Boolean) -> Unit) {
+        private var position = 0f
+        private var startedAt = 0L
+        private var playing = false
+        private val tick = object : Runnable {
+            override fun run() {
+                position = (SystemClock.elapsedRealtime() - startedAt) / 1000f
+                if (position >= duration) {
+                    stopPlayback()
+                } else {
+                    draw(position, true)
+                    recordingHandler.postDelayed(this, 50)
+                }
             }
         }
-        circle.addView(TextView(this).apply {
-            text = if (message.isPlaying) "Ⅱ" else "▶"
-            tag = "video-play-" + message.time
-            gravity = Gravity.CENTER
-            textSize = 36f
-            setTextColor(getColor(R.color.navigation_active))
-        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        circle.addView(TextView(this).apply {
-            text = formatDuration(message.durationSeconds ?: 1f)
-            textSize = 11f
-            setTextColor(getColor(R.color.white))
-            setPadding(dp(6), dp(2), dp(6), dp(2))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(0x88000000.toInt())
+
+        init { draw(0f, false) }
+
+        fun toggle() {
+            if (playing) {
+                playing = false
+                recordingHandler.removeCallbacks(tick)
+                draw(position, false)
+            } else {
+                if (playback !== this) {
+                    stopPlayback()
+                    playback = this
+                }
+                if (position >= duration) position = 0f
+                playing = true
+                startedAt = SystemClock.elapsedRealtime() - (position * 1000f).toLong()
+                tick.run()
             }
-            val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
-            params.marginEnd = dp(8)
-            params.bottomMargin = dp(8)
-            layoutParams = params
-        })
-        return circle
+        }
+
+        fun seek(seconds: Float) {
+            position = seconds.coerceIn(0f, duration)
+            startedAt = SystemClock.elapsedRealtime() - (position * 1000f).toLong()
+            draw(position, playing)
+        }
+
+        fun stop() {
+            recordingHandler.removeCallbacks(tick)
+            position = 0f
+            playing = false
+            draw(0f, false)
+        }
     }
 
     private fun formatDuration(duration: Float): String {
@@ -1641,134 +2209,55 @@ class ChatConversationActivity : AppCompatActivity() {
         return "%02d:%02d".format(totalTenths / 600, (totalTenths / 10) % 60)
     }
 
-    // Нижняя панель вложений даёт вход в галерею, файловый picker и будущие типы вложений.
     private fun showAttachmentOptions() {
-        val dialog = BottomSheetDialog(this)
-        val sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(18))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f)
-                setColor(getColor(R.color.block))
-            }
-        }
-        sheet.addView(View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(4).toFloat()
-                setColor(getColor(R.color.text_hint))
-            }
-        }, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            bottomMargin = dp(12)
-        })
-
-        val recentMedia = messages.filter {
-            it.mediaKind in setOf("image", "gif", "file") && it.mediaUri != null
-        }.takeLast(9).reversed()
-        if (recentMedia.isEmpty()) {
-            sheet.addView(TextView(this).apply {
-                text = "Недавние файлы появятся здесь"
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.text_secondary))
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(115))
-            })
-        } else {
-            val grid = android.widget.GridLayout(this).apply { columnCount = 3 }
-            recentMedia.forEach { message ->
-                val uri = message.mediaUri ?: return@forEach
-                val tile = if (message.mediaKind == "file") {
-                    TextView(this).apply {
-                        text = "▤\n" + (message.fileName ?: "Файл")
-                        gravity = Gravity.CENTER
-                        maxLines = 2
-                        setTextColor(getColor(R.color.text_primary))
-                        setBackgroundColor(getColor(R.color.surface_secondary))
-                    }
-                } else {
-                    ImageView(this).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        setImageDrawable(loadGifDrawable(uri, dp(96)))
-                    }
-                }
-                tile.setOnClickListener {
-                    dialog.dismiss()
-                    val mime = contentResolver.getType(uri) ?: if (message.mediaKind == "gif") "image/gif" else "application/octet-stream"
-                    when (message.mediaKind) {
-                        "gif" -> sendGif(uri)
-                        "image" -> sendImage(uri)
-                        else -> sendFile(uri, mime)
-                    }
-                }
-                grid.addView(tile, android.widget.GridLayout.LayoutParams().apply {
-                    width = dp(96)
-                    height = dp(84)
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
-                })
-            }
-            sheet.addView(android.widget.HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(grid)
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(92)))
-        }
-
-        val actions = listOf(
-            Triple("▧", "Галерея", "image/*"),
-            Triple("▤", "Файл", "*/*"),
-            Triple("⌖", "Геопозиция", "location"),
-            Triple("▤", "Статья", "article"),
-            Triple("▦", "Опрос", "poll")
+        if (importingAttachments) return toast("Дождитесь загрузки текущих файлов")
+        val pickerActions = listOf(
+            StyledActionSheet.Action(
+                title = "Фото и видео",
+                subtitle = "Выбрать до 10 элементов",
+                icon = R.drawable.ic_action_camera,
+                onClick = { openContentPicker("image/*", "video/*") }
+            ),
+            StyledActionSheet.Action(
+                title = "Файлы",
+                subtitle = "Документы и другие вложения · до 50 МБ на файл",
+                icon = R.drawable.ic_action_attach,
+                onClick = { openContentPicker("*/*") }
+            )
         )
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        actions.forEach { (icon, label, action) ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-            }
-            item.addView(TextView(this).apply {
-                text = icon
-                textSize = 23f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.navigation_active))
-            }, LinearLayout.LayoutParams(dp(44), dp(36)))
-            item.addView(TextView(this).apply {
-                text = label
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setTextColor(getColor(R.color.text_primary))
-                maxLines = 1
-            })
-            item.setOnClickListener {
-                dialog.dismiss()
-                when (action) {
-                    "location" -> toast("Отправка геопозиции появится позже")
-                    "article" -> toast("Создание статьи появится позже")
-                    "poll" -> toast("Создание опроса появится позже")
-                    else -> openContentPicker(action)
-                }
-            }
-            actionRow.addView(item, LinearLayout.LayoutParams(0, dp(66), 1f))
-        }
-        sheet.addView(actionRow)
-        dialog.setContentView(sheet)
-        dialog.show()
+        val recent = messages.asReversed().asSequence()
+            .filter { it.attachment != null && it.mediaUri != null }
+            .distinctBy { it.attachment }.take(3)
+            .map { message ->
+                StyledActionSheet.Action(
+                    title = message.fileName ?: "Вложение",
+                    subtitle = "Недавний файл · ${message.fileSizeLabel}",
+                    icon = R.drawable.ic_action_attach,
+                    onClick = { confirmResend(message) }
+                )
+            }.toList()
+        StyledActionSheet.show(activity = this, title = "Прикрепить", actions = pickerActions + recent)
     }
 
-    private fun openContentPicker(mimeType: String) {
-        val action = if (mimeType.startsWith("image/")) Intent.ACTION_GET_CONTENT else Intent.ACTION_OPEN_DOCUMENT
-        val intent = Intent(action).apply {
-            type = mimeType
-            addCategory(Intent.CATEGORY_OPENABLE)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        pendingAttachmentMimeType = mimeType
+    private fun confirmResend(source: DemoMessage) {
+        AlertDialog.Builder(this).setTitle("Отправить файл ещё раз?")
+            .setMessage(source.fileName ?: "Вложение")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Отправить") { _, _ ->
+                if (!isBlocked) {
+                    messages.add(source.copy(id = UUID.randomUUID().toString(), sender = "Вы",
+                        isOutgoing = true, avatar = "Я", time = currentMessageTime(),
+                        replyTo = replyingToMessage, reactions = linkedMapOf(), myReaction = null))
+                    clearReplyPreview()
+                    persistHistory()
+                    renderMessages()
+                }
+            }.show()
+    }
+
+    private fun openContentPicker(vararg mimeTypes: String) {
         try {
-            attachmentPicker.launch(intent)
+            attachmentPicker.launch(arrayOf(*mimeTypes))
         } catch (_: android.content.ActivityNotFoundException) {
             toast("На устройстве нет приложения для выбора файла")
         }
@@ -1794,11 +2283,14 @@ class ChatConversationActivity : AppCompatActivity() {
         val fileSizeLabel: String = "Файл",
         val fileMimeType: String? = null,
         val durationSeconds: Float? = null,
-        var isPlaying: Boolean = false
+        val id: String = UUID.randomUUID().toString(),
+        val attachment: String? = null
     )
 
     companion object {
         const val EXTRA_SUPPORT = "support_chat"
+        const val EXTRA_CHAT_ID = "local_chat_id"
+        const val EXTRA_EMPTY_CHAT = "local_empty_chat"
         const val EXTRA_TITLE = "chat_title"
         const val EXTRA_TYPE = "chat_type"
         const val EXTRA_AVATAR = "chat_avatar"

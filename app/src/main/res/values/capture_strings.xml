@@ -1,0 +1,15 @@
+<resources>
+    <string name="recording_switch_to_rear">Переключить на основную камеру</string>
+    <string name="recording_switch_to_front">Переключить на фронтальную камеру</string>
+    <string name="recording_front">Фронтальная камера</string>
+    <string name="recording_rear">Основная камера</string>
+    <string name="recording_stop_preview">Завершить запись и открыть предпросмотр</string>
+    <string name="recording_starting">Запуск…</string>
+    <string name="recording_permit_video">Разрешите доступ к микрофону и камере для записи кружков</string>
+    <string name="recording_permit_audio">Разрешите доступ к микрофону для голосовых сообщений</string>
+    <string name="recording_permission_ready">Доступ получен. Зажмите кнопку записи снова</string>
+    <string name="recording_failed">Запись не сохранилась. Проверьте доступ к микрофону или камере и удерживайте кнопку дольше</string>
+    <string name="recording_play_failed">Не удалось воспроизвести запись</string>
+    <string name="recording_save_failed">Не удалось сохранить запись</string>
+    <string name="recording_lens_title">Камера для кружков</string>
+</resources>

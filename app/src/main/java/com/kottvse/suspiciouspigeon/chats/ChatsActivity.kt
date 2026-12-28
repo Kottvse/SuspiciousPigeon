@@ -38,7 +38,9 @@ internal val demoContacts = listOf(
 class ChatsActivity : AppCompatActivity() {
     private lateinit var chatsList: LinearLayout
     private lateinit var searchInput: EditText
-    private val chats = mutableListOf(
+    private val storage by lazy { LocalChats(this) }
+    private val chats = mutableListOf<ChatPreview>()
+    private val samples = listOf(
         ChatPreview("Мария Лебедева", "Личные", "Ты: Тогда увидимся после работы!", "10:42", "МЛ", 2, pinned = true),
         ChatPreview("Соседи · беседа", "Беседа", "Илья: Кто заберёт посылку?", "10:18", "С", 4),
         ChatPreview("Городские новости", "Канал", "Перекрытие улицы в субботу", "09:56", "ГН", 0),
@@ -72,7 +74,6 @@ class ChatsActivity : AppCompatActivity() {
 
         chatsList = findViewById(R.id.chatsList)
         searchInput = findViewById(R.id.chatSearch)
-        renderChats()
         setupChatFilters()
 
         // Поиск обновляет список сразу при вводе названия или текста сообщения.
@@ -87,6 +88,61 @@ class ChatsActivity : AppCompatActivity() {
 
         // Отмечаем текущий пункт и переключаемся между существующими основными экранами.
         setupBottomNavigation()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshChats()
+    }
+
+    private fun refreshChats() {
+        val records = storage.entries().filter { it.optString("id") != LocalChats.SUPPORT_ID }
+            .associateBy { it.optString("id") }.toMutableMap()
+        chats.clear()
+        for (sample in samples) {
+            val record = records.remove(sample.id)
+            if (record?.optBoolean("removed") == true) continue
+            chats.add(if (record == null) sample.copy() else chatFromRecord(record, sample))
+        }
+        chats.addAll(0, records.values.filterNot { it.optBoolean("removed") }
+            .map { chatFromRecord(it, null) })
+        chats.sortByDescending { it.lastActivity }
+        renderChats()
+    }
+
+    private fun chatFromRecord(record: org.json.JSONObject, sample: ChatPreview?): ChatPreview {
+        val id = record.getString("id")
+        return ChatPreview(
+            title = record.optString("title", sample?.title.orEmpty()),
+            type = record.optString("type", sample?.type.orEmpty()),
+            lastMessage = if (record.optBoolean("draft")) "Черновик" else
+                record.optString("preview", sample?.lastMessage ?: "Сообщений пока нет"),
+            time = record.optString("time", sample?.time.orEmpty()),
+            avatar = record.optString("avatar", sample?.avatar.orEmpty()),
+            unread = record.optInt("unread", sample?.unread ?: 0),
+            favorite = record.optBoolean("favorite", false),
+            pinned = record.optBoolean("pinned", sample?.pinned ?: false),
+            muted = record.optBoolean("muted", false),
+            id = id,
+            lastActivity = record.optLong("lastActivity"),
+            emptyChat = record.optBoolean("empty", false),
+            owned = record.optBoolean("owned", false)
+        )
+    }
+
+    private fun storeChat(chat: ChatPreview) {
+        storage.updateEntry(chat.id) {
+            put("title", chat.title)
+            put("type", chat.type)
+            put("avatar", chat.avatar)
+            put("unread", chat.unread)
+            put("pinned", chat.pinned)
+            put("favorite", chat.favorite)
+            put("muted", chat.muted)
+            put("empty", chat.emptyChat)
+            put("owned", chat.owned)
+            put("removed", false)
+        }
     }
 
     private fun setupBottomNavigation() {
@@ -170,7 +226,12 @@ class ChatsActivity : AppCompatActivity() {
 
     private fun openChat(chat: ChatPreview) {
         val target = if (chat.type == "Канал") ChannelActivity::class.java else ChatConversationActivity::class.java
+        chat.unread = 0
+        storeChat(chat)
         startActivity(Intent(this, target).apply {
+            putExtra(ChatConversationActivity.EXTRA_CHAT_ID, chat.id)
+            putExtra(ChatConversationActivity.EXTRA_EMPTY_CHAT, chat.emptyChat)
+            putExtra(ChannelActivity.EXTRA_OWNED, chat.owned)
             putExtra(ChatConversationActivity.EXTRA_TITLE, chat.title)
             putExtra(ChatConversationActivity.EXTRA_TYPE, chat.type)
             putExtra(ChatConversationActivity.EXTRA_AVATAR, chat.avatar)
@@ -185,11 +246,9 @@ class ChatsActivity : AppCompatActivity() {
             .setTitle("Пользователи")
             .setItems(availableUsers.toTypedArray()) { _, index ->
                 val user = availableUsers[index]
-                if (chats.none { it.title == user && it.type == "Личные" }) {
-                    chats.add(0, ChatPreview(user, "Личные", "Чат создан", "сейчас", initials(user), 0))
-                    renderChats()
-                }
-                toast("Открыт личный чат: $user")
+                val chat = chats.firstOrNull { it.title == user && it.type == "Личные" }
+                    ?: ChatPreview(user, "Личные", "Сообщений пока нет", "", initials(user), 0, emptyChat = true)
+                openChat(chat)
             }
             .setNegativeButton("Закрыть", null)
             .show()
@@ -204,8 +263,8 @@ class ChatsActivity : AppCompatActivity() {
             .setPositiveButton("Создать") { _, _ ->
                 val name = nameInput.text.toString().trim()
                 if (name.isNotEmpty()) {
-                    chats.add(0, ChatPreview(name, type, "Чат создан", "сейчас", initials(name), 0))
-                    renderChats()
+                    openChat(ChatPreview(name, type, "Сообщений пока нет", "", initials(name), 0,
+                        id = LocalChats.newId(), emptyChat = true, owned = type == "Канал"))
                 } else {
                     toast("Введите название")
                 }
@@ -235,7 +294,8 @@ class ChatsActivity : AppCompatActivity() {
                 (activeFilter == "Беседа" && chat.type == "Беседа") ||
                 (activeFilter == "Канал" && chat.type == "Канал")) &&
                 (chat.title.contains(query, ignoreCase = true) ||
-                    chat.lastMessage.contains(query, ignoreCase = true))
+                    chat.lastMessage.contains(query, ignoreCase = true) ||
+                    (query.isNotBlank() && storage.match(chat.id, query)))
         }
         if (filtered.isEmpty()) {
             chatsList.addView(TextView(this).apply {
@@ -281,29 +341,34 @@ class ChatsActivity : AppCompatActivity() {
         PopupMenu(this, anchor).apply {
             menu.add(if (chat.pinned) "Открепить" else "Закрепить").setOnMenuItemClickListener {
                 chat.pinned = !chat.pinned
+                storeChat(chat)
                 renderChats()
                 true
             }
             menu.add(if (chat.favorite) "Убрать из избранного" else "В избранное").setOnMenuItemClickListener {
                 chat.favorite = !chat.favorite
+                storeChat(chat)
                 renderChats()
                 true
             }
             menu.add(if (chat.muted) "Включить уведомления" else "Выключить уведомления").setOnMenuItemClickListener {
                 chat.muted = !chat.muted
+                storeChat(chat)
                 toast(if (chat.muted) "Чат без звука" else "Уведомления включены")
                 true
             }
             menu.add(if (chat.unread == 0) "Отметить непрочитанным" else "Отметить прочитанным").setOnMenuItemClickListener {
                 chat.unread = if (chat.unread == 0) 1 else 0
+                storeChat(chat)
                 renderChats()
                 true
             }
             menu.add("Удалить чат").setOnMenuItemClickListener {
                 AlertDialog.Builder(this@ChatsActivity)
-                    .setMessage("Удалить «${chat.title}» из списка?")
+                    .setMessage("Удалить «${chat.title}» и локальную историю?")
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Удалить") { _, _ ->
+                        storage.delete(chat.id)
                         chats.remove(chat)
                         renderChats()
                     }
@@ -465,7 +530,11 @@ class ChatsActivity : AppCompatActivity() {
         var unread: Int,
         var favorite: Boolean = false,
         var pinned: Boolean = false,
-        var muted: Boolean = false
+        var muted: Boolean = false,
+        val id: String = LocalChats.defaultId(type, title),
+        val lastActivity: Long = 0L,
+        val emptyChat: Boolean = false,
+        val owned: Boolean = false
     )
 }
 

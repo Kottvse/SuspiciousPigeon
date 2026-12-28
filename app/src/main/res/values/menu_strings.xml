@@ -11,10 +11,10 @@
     <string name="menu_vpn_active">%1$s · деморежим</string>
     <string name="menu_help">Помощь</string>
     <string name="menu_support">Тех. поддержка</string>
-    <string name="menu_support_hint">Чат с «Дух машгины»</string>
-    <string name="menu_support_name">Дух машгины</string>
+    <string name="menu_support_hint">Чат с «Дух Машины»</string>
+    <string name="menu_support_name">Дух Машины</string>
     <string name="menu_support_status">Тех. поддержка · демочат</string>
-    <string name="menu_support_intro">Привет! Я Дух машгины. Расскажите, что случилось и на каком экране. Не присылайте пароли и коды входа.</string>
+    <string name="menu_support_intro">Привет! Я Дух Машины. Расскажите, что случилось и на каком экране. Не присылайте пароли и коды входа.</string>
     <string name="menu_support_answer">Спасибо! Это демочат. Переписка останется на этом устройстве.</string>
     <string name="menu_feedback">Обратная связь</string>
     <string name="menu_feedback_hint">Идеи и сообщения об ошибках</string>

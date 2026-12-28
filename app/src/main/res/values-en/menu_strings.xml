@@ -11,10 +11,10 @@
     <string name="menu_vpn_active">%1$s · demo mode</string>
     <string name="menu_help">Help</string>
     <string name="menu_support">Tech support</string>
-    <string name="menu_support_hint">Chat with “Дух машгины”</string>
-    <string name="menu_support_name">Дух машгины</string>
+    <string name="menu_support_hint">Chat with “Дух Машины”</string>
+    <string name="menu_support_name">Дух Машины</string>
     <string name="menu_support_status">Tech support · demo chat</string>
-    <string name="menu_support_intro">Hi! I’m Дух машгины. What went wrong and on which screen? Please keep your passwords and sign-in codes private.</string>
+    <string name="menu_support_intro">Hi! I’m Дух Машины. What went wrong and on which screen? Please keep your passwords and sign-in codes private.</string>
     <string name="menu_support_answer">Thank you! This is a demo chat. Your messages stay on this device.</string>
     <string name="menu_feedback">Feedback</string>
     <string name="menu_feedback_hint">Ideas and bug reports</string>

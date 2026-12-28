@@ -1,0 +1,8 @@
+<resources>
+    <string name="recording_demo">DEMO</string>
+    <string name="recording_cancel">Cancel recording</string>
+    <string name="recording_send">Send recording</string>
+    <string name="recording_lock">Lock recording</string>
+    <string name="recording_swipe_to_lock">↑ Swipe to lock</string>
+    <string name="recording_locked">Recording locked</string>
+</resources>

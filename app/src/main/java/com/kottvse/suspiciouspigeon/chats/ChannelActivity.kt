@@ -3,7 +3,25 @@ package com.kottvse.suspiciouspigeon.chats
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
+import android.view.TextureView
+import androidx.camera.view.PreviewView
+import com.kottvse.suspiciouspigeon.settings.Motion
+import com.kottvse.suspiciouspigeon.settings.motion
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
+import android.widget.ProgressBar
+import android.widget.FrameLayout
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -35,8 +53,32 @@ class ChannelActivity : AppCompatActivity() {
     private lateinit var pinnedBar: LinearLayout
     private lateinit var personalChannelInput: EditText
     private var currentPinnedIndex = 0
+    private var recordingDialog: AlertDialog? = null
+    private var notePlayback: ValueAnimator? = null
+    private val noteCapture by lazy { ChatNoteCapture(this) }
+    private val notePlayer by lazy { ChatNotePlayer(this) { toast(getString(R.string.recording_play_failed)) } }
+    private val cameraPreferences by lazy { getSharedPreferences("chat_capture", MODE_PRIVATE) }
+    private var videoPermissionRequested = false
+    private val requestCapturePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val message = if (missingNotePermissions(videoPermissionRequested).isEmpty()) R.string.recording_permission_ready
+            else if (videoPermissionRequested) R.string.recording_permit_video else R.string.recording_permit_audio
+        toast(getString(message))
+    }
     private var channelTitle = "Городские новости"
     private var channelAvatar = "ГН"
+    private val storage by lazy { LocalChats(this) }
+    private val channelId by lazy { intent.getStringExtra(ChatConversationActivity.EXTRA_CHAT_ID)
+        ?: LocalChats.defaultId("Канал", channelTitle) }
+    private var historyReadable = true
+    private var lastSavedState: String? = null
+    private val channelAttachmentPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && isOwnChannel) {
+            AlertDialog.Builder(this).setTitle("Опубликовать файл?")
+                .setMessage("Файл сохранится на устройстве. Максимальный размер — 50 МБ.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Опубликовать") { _, _ -> importAttachment(uri) }.show()
+        }
+    }
     private var subscribed = true
     private var isOwnChannel = false
     private var notificationsEnabled = true
@@ -57,6 +99,14 @@ class ChannelActivity : AppCompatActivity() {
         channelTitle = intent.getStringExtra(EXTRA_TITLE) ?: channelTitle
         channelAvatar = intent.getStringExtra(EXTRA_AVATAR) ?: channelAvatar
         isOwnChannel = intent.getBooleanExtra(EXTRA_OWNED, false)
+        restoreChannel()
+        storage.updateEntry(channelId) {
+            put("title", channelTitle)
+            put("type", "Канал")
+            put("avatar", channelAvatar)
+            put("owned", isOwnChannel)
+            put("removed", false)
+        }
         findViewById<TextView>(R.id.channelTitle).text = channelTitle
         findViewById<TextView>(R.id.channelAvatar).text = channelAvatar
         postList = findViewById(R.id.channelPostList)
@@ -74,9 +124,11 @@ class ChannelActivity : AppCompatActivity() {
         findViewById<Button>(R.id.channelSubscribe).setOnClickListener {
             subscribed = !subscribed
             updateSubscriptionButton()
+            saveChannel()
         }
         findViewById<Button>(R.id.channelNotifications).setOnClickListener {
             notificationsEnabled = !notificationsEnabled
+            storage.updateEntry(channelId) { put("muted", !notificationsEnabled) }
             toast(if (notificationsEnabled) "Уведомления включены" else "Уведомления выключены")
         }
         if (isOwnChannel) configurePersonalChannelComposer() else updateSubscriptionButton()
@@ -188,7 +240,9 @@ class ChannelActivity : AppCompatActivity() {
         }
         tabRow.addView(pickerTab("Эмодзи", false))
         tabRow.addView(pickerTab("Стикеры", true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        panel.addView(tabRow); panel.addView(packRow); panel.addView(grid)
+        panel.addView(tabRow)
+        panel.addView(packRow)
+        panel.addView(android.widget.ScrollView(this).apply { addView(grid) }, LinearLayout.LayoutParams(-1, 0, 1f))
         actions.addView(panel, LinearLayout.LayoutParams(-1, dp(218)))
         renderPicker()
 
@@ -207,10 +261,23 @@ class ChannelActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         personalChannelInput = input
+        input.setText(formatChannelBody(restoredDraft))
         row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) })
         val attach = iconButton(R.drawable.ic_action_attach, "Прикрепить файл")
         row.addView(attach, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(4) })
         val voice = iconButton(R.drawable.ic_action_mic, "Удерживайте для голосового; нажмите для режима кружка")
+        var videoMode = false
+        var preferFront = cameraPreferences.getBoolean("front", true)
+        val switch = iconButton(R.drawable.ic_recording_switch_camera, getString(R.string.recording_switch_to_rear))
+        switch.visibility = View.GONE
+        switch.setOnClickListener {
+            preferFront = !preferFront
+            cameraPreferences.edit().putBoolean("front", preferFront).apply()
+            switch.contentDescription = getString(if (preferFront) R.string.recording_switch_to_rear else R.string.recording_switch_to_front)
+            toast(getString(if (preferFront) R.string.recording_front else R.string.recording_rear))
+        }
+        switch.contentDescription = getString(if (preferFront) R.string.recording_switch_to_rear else R.string.recording_switch_to_front)
+        row.addView(switch, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(4) })
         row.addView(voice, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(4) })
         val send = iconButton(R.drawable.ic_action_send, "Опубликовать")
         send.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(getColor(R.color.navigation_active)) }
@@ -224,20 +291,226 @@ class ChannelActivity : AppCompatActivity() {
         input.setOnClickListener { panel.visibility = View.GONE }
         input.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { val hasText = !s.isNullOrBlank(); send.visibility = if (hasText) View.VISIBLE else View.GONE; voice.visibility = if (hasText) View.GONE else View.VISIBLE; attach.visibility = if (hasText) View.GONE else View.VISIBLE }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { val hasText = !s.isNullOrBlank(); send.visibility = if (hasText) View.VISIBLE else View.GONE; voice.visibility = if (hasText) View.GONE else View.VISIBLE; attach.visibility = if (hasText) View.GONE else View.VISIBLE; switch.visibility = if (!hasText && videoMode) View.VISIBLE else View.GONE }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
         send.setOnClickListener { val body = input.text.toString().trim(); if (body.isNotEmpty()) { addChannelPost(body); input.text.clear(); panel.visibility = View.GONE } }
-        attach.setOnClickListener { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, REQUEST_CHANNEL_ATTACHMENT) }
-        var videoMode = false
-        voice.setOnClickListener { videoMode = !videoMode; voice.setImageResource(if (videoMode) R.drawable.ic_action_camera else R.drawable.ic_action_mic) }
-        voice.setOnLongClickListener { addChannelPost(if (videoMode) "Видеокружок · 00:01" else "Голосовое сообщение · 00:01"); true }
+        attach.setOnClickListener { channelAttachmentPicker.launch(arrayOf("*/*")) }
+        voice.setOnClickListener {
+            videoMode = !videoMode
+            voice.setImageResource(if (videoMode) R.drawable.ic_action_camera else R.drawable.ic_action_mic)
+            switch.visibility = if (videoMode) View.VISIBLE else View.GONE
+        }
+        voice.setOnLongClickListener {
+            showChannelRecording(videoMode, preferFront)
+            true
+        }
+    }
+
+    private fun showChannelRecording(video: Boolean, preferFront: Boolean) {
+        val missing = missingNotePermissions(video)
+        if (missing.isNotEmpty()) {
+            videoPermissionRequested = video
+            requestCapturePermissions.launch(missing)
+            return
+        }
+        notePlayback?.cancel()
+        notePlayer.stop()
+        val title = if (video) "Видеокружок" else "Голосовое сообщение"
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+        val timerLabel = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(getColor(R.color.text_primary))
+            setText(R.string.recording_starting)
+        }
+        val waveform = if (!video) RecordingWaveformView(this).apply {
+            reset(motion == Motion.ALL)
+            setBackgroundResource(R.drawable.bg_voice_waveform)
+            body.addView(this, LinearLayout.LayoutParams(-1, dp(40)))
+        } else null
+        val preview = if (video) PreviewView(this).apply {
+            val cameraPreview = this
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            val circle = FrameLayout(this@ChannelActivity).apply {
+                setBackgroundResource(R.drawable.bg_recording_preview)
+                clipToOutline = true
+                addView(cameraPreview, FrameLayout.LayoutParams(-1, -1))
+            }
+            body.addView(circle, LinearLayout.LayoutParams(dp(208), dp(208)))
+        } else null
+        body.addView(timerLabel, LinearLayout.LayoutParams(-1, dp(38)))
+
+        val timer = Handler(Looper.getMainLooper())
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(body)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Завершить", null)
+            .show()
+        recordingDialog = dialog
+        val stop = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        stop.isEnabled = false
+        val tick = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing || !noteCapture.isStarted) return
+                val elapsed = noteCapture.elapsedMs
+                timerLabel.text = formatNoteTime(elapsed)
+                waveform?.addSample(noteCapture.amplitude())
+                if (elapsed >= (if (video) 60_000L else 180_000L)) {
+                    stop.isEnabled = false
+                    noteCapture.finish()
+                } else timer.postDelayed(this, RecordingWaveformView.SAMPLE_MS)
+            }
+        }
+        dialog.setOnDismissListener {
+            timer.removeCallbacks(tick)
+            if (recordingDialog === dialog) {
+                recordingDialog = null
+                noteCapture.cancel()
+            }
+        }
+        stop.setOnClickListener {
+            stop.isEnabled = false
+            timer.removeCallbacks(tick)
+            noteCapture.finish()
+        }
+        noteCapture.start(video, preferFront, preview, onStart = {
+            stop.isEnabled = true
+            tick.run()
+        }, onFinish = { captured ->
+            recordingDialog = null
+            dialog.dismiss()
+            if (captured == null) toast(getString(R.string.recording_failed))
+            else previewChannelNote(title, captured)
+        })
+    }
+
+    private fun previewChannelNote(title: String, note: CapturedNote) {
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val post = ChannelPost(channelTitle, title, time, 0, 0, false, false,
+            fileMime = note.mime, noteDurationMs = note.durationMs, videoNote = note.video)
+        recordingDialog = AlertDialog.Builder(this).setTitle("Предпросмотр")
+            .setView(channelNoteView(post, Uri.fromFile(note.file)))
+            .setNegativeButton("Удалить", null)
+            .setPositiveButton("Опубликовать") { _, _ ->
+                notePlayer.stop()
+                try {
+                    val file = storage.saveRecording(channelId, note)
+                    posts.add(0, post.copy(attachment = file.key))
+                    renderPosts()
+                    channelScroll.scrollTo(0, 0)
+                } catch (_: Exception) {
+                    toast(getString(R.string.recording_save_failed))
+                }
+            }.setOnDismissListener {
+                notePlayer.stop()
+                note.file.delete()
+                recordingDialog = null
+            }.show()
+    }
+
+    private fun channelNoteView(post: ChannelPost, temporaryUri: Uri? = null): View {
+        val uri = temporaryUri ?: post.attachment?.let {
+            storage.attachmentUri(channelId, it, if (post.videoNote) "Видеокружок.mp4" else "Голосовое.m4a")
+        }
+        val durationMs = post.noteDurationMs ?: 1000L
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(12), dp(10), dp(8))
+        }
+        val button = Button(this).apply {
+            text = "▶"
+            contentDescription = "Воспроизвести демо"
+            if (post.videoNote) setBackgroundResource(R.drawable.bg_circle_accent)
+        }
+        val size = if (post.videoNote) dp(120) else dp(56)
+        val texture = if (uri != null && post.videoNote) TextureView(this) else null
+        if (texture != null) {
+            row.addView(FrameLayout(this).apply {
+                setBackgroundResource(R.drawable.bg_avatar)
+                clipToOutline = true
+                addView(texture, FrameLayout.LayoutParams(-1, -1))
+                addView(button, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(dp(150), dp(150)))
+        } else row.addView(button, LinearLayout.LayoutParams(size, size))
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = durationMs.toInt()
+        }
+        row.addView(progress, LinearLayout.LayoutParams(dp(160), dp(12)))
+        val label = TextView(this).apply {
+            text = (if (uri == null) "Демо · " else "") + formatNoteTime(durationMs)
+            setTextColor(getColor(R.color.text_secondary))
+            gravity = Gravity.CENTER
+        }
+        row.addView(label)
+        if (uri != null) {
+            val controls = notePlayer.Controls(uri, texture) { seconds, playing ->
+                val position = (seconds * 1000).toLong()
+                progress.progress = position.toInt()
+                button.text = if (playing) "Ⅱ" else "▶"
+                button.contentDescription = if (playing) "Пауза" else "Воспроизвести запись"
+                label.text = if (position == 0L) formatNoteTime(durationMs)
+                    else formatNoteTime(position) + " / " + formatNoteTime(durationMs)
+                if (texture != null) button.alpha = if (playing) 0.45f else 1f
+            }
+            button.setOnClickListener {
+                notePlayback?.cancel()
+                controls.toggle()
+            }
+            return row
+        }
+        button.setOnClickListener {
+            notePlayer.stop()
+            if (notePlayback?.isRunning == true && notePlayback?.isPaused == false && button.isSelected) {
+                notePlayback?.pause()
+                button.text = "▶"
+                button.contentDescription = "Продолжить воспроизведение"
+            } else if (notePlayback?.isPaused == true && button.isSelected) {
+                notePlayback?.resume()
+                button.text = "Ⅱ"
+                button.contentDescription = "Пауза"
+            } else {
+                notePlayback?.cancel()
+                button.isSelected = true
+                button.text = "Ⅱ"
+                button.contentDescription = "Пауза"
+                notePlayback = ValueAnimator.ofInt(0, durationMs.toInt()).apply {
+                    this.duration = durationMs
+                    interpolator = LinearInterpolator()
+                    addUpdateListener {
+                        progress.progress = it.animatedValue as Int
+                        label.text = formatNoteTime(progress.progress.toLong()) + " / " + formatNoteTime(durationMs)
+                    }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            button.isSelected = false
+                            button.text = "▶"
+                            button.contentDescription = "Воспроизвести демо"
+                            progress.progress = 0
+                            label.text = "Демо · " + formatNoteTime(durationMs)
+                        }
+                    })
+                    start()
+                }
+            }
+        }
+        return row
+    }
+
+    private fun formatNoteTime(ms: Long): String {
+        val seconds = ms / 1000
+        return "%02d:%02d".format(seconds / 60, seconds % 60)
     }
 
     private fun insertChannelText(value: String) {
         val input = personalChannelInput
-        val cursor = input.selectionStart.coerceIn(0, input.text.length)
-        val updated = android.text.SpannableStringBuilder(input.text).insert(cursor, value)
+        val start = input.selectionStart.coerceIn(0, input.length())
+        val end = input.selectionEnd.coerceIn(0, input.length())
+        val cursor = minOf(start, end)
+        val updated = android.text.SpannableStringBuilder(input.text).replace(cursor, maxOf(start, end), value)
         if (value.startsWith("[[emoji:")) {
             val assetPath = value.substringAfter(':').substringBefore("]]", "")
             loadChannelAsset(assetPath, dp(28))?.let { drawable ->
@@ -270,7 +543,8 @@ class ChannelActivity : AppCompatActivity() {
         return result
     }
     private fun addChannelPost(body: String) {
-        posts.add(0, ChannelPost(channelTitle, body, "сейчас", 0, 0, false, false))
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        posts.add(0, ChannelPost(channelTitle, body, time, 0, 0, false, false))
         renderPosts(); channelScroll.post { channelScroll.smoothScrollTo(0, 0) }
     }
 
@@ -288,15 +562,111 @@ class ChannelActivity : AppCompatActivity() {
         val source = android.graphics.ImageDecoder.createSource(assets, path)
         android.graphics.ImageDecoder.decodeDrawable(source) { decoder, info, _ -> val ratio = minOf(size.toFloat() / info.size.width, size.toFloat() / info.size.height, 1f); decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1), (info.size.height * ratio).toInt().coerceAtLeast(1)) }
     }.getOrNull()
-    @Deprecated("Prototype attachment picker callback")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_CHANNEL_ATTACHMENT && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Файл"
-            addChannelPost("📎 $name")
+    private fun importAttachment(uri: Uri) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { storage.copyAttachment(channelId, uri) } }
+            val file = result.getOrElse {
+                toast(if (it is LocalChats.AttachmentTooLarge) "Файл больше 50 МБ" else "Не удалось прочитать файл")
+                return@launch
+            }
+            posts.add(0, ChannelPost(channelTitle, file.name, "сейчас", 0, 0, false, false,
+                attachment = file.key, fileMime = file.mime))
+            renderPosts()
+            channelScroll.scrollTo(0, 0)
         }
     }
+
+    private fun openAttachment(post: ChannelPost) {
+        val uri = post.attachment?.let { storage.attachmentUri(channelId, it, post.body) }
+            ?: return toast("Файл недоступен")
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, post.fileMime ?: "application/octet-stream")
+            clipData = ClipData.newRawUri("Вложение", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, "Открыть файл"))
+    }
+
+    private var restoredDraft = ""
+
+    private fun restoreChannel() {
+        val state = try {
+            storage.load(channelId)
+        } catch (_: Exception) {
+            historyReadable = false
+            toast("Не удалось прочитать локальную историю канала")
+            null
+        }
+        notificationsEnabled = storage.entry(channelId)?.optBoolean("muted") != true
+        if (state == null) {
+            if (intent.getBooleanExtra(ChatConversationActivity.EXTRA_EMPTY_CHAT, false)) posts.clear()
+            return
+        }
+        subscribed = state.optBoolean("subscribed", true)
+        restoredDraft = state.optString("draft")
+        posts.clear()
+        posts.addAll(state.optJSONArray("posts").objects().map { row ->
+            ChannelPost(row.optString("title"), row.optString("body"), row.optString("time"),
+                row.optInt("views"), row.optInt("comments"), row.optBoolean("pinned"),
+                row.optBoolean("saved"), row.optInt("likes"), row.optBoolean("liked"),
+                row.optBoolean("edited"), attachment = row.optionalString("attachment"),
+                fileMime = row.optionalString("mime"),
+                noteDurationMs = row.optLong("noteDurationMs").takeIf { it > 0 },
+                videoNote = row.optBoolean("videoNote"), commentItems = row.optJSONArray("thread").objects().map { comment ->
+                    PostComment(id = comment.getString("id"), author = comment.optString("author"),
+                        body = comment.optString("body"), time = comment.optString("time"),
+                        isMine = comment.optBoolean("mine"), replyToAuthor = comment.optionalString("replyAuthor"),
+                        replyToId = comment.optionalString("reply"), likes = comment.optInt("likes"),
+                        isLiked = comment.optBoolean("liked"), edited = comment.optBoolean("edited"))
+                }.toMutableList())
+        })
+        lastSavedState = state.toString()
+    }
+
+    private fun saveChannel(): Boolean {
+        if (!historyReadable) return false
+        val draft = if (::personalChannelInput.isInitialized) personalChannelInput.text.toString() else restoredDraft
+        val state = JSONObject().put("subscribed", subscribed).put("draft", draft)
+            .put("posts", JSONArray(posts.map { post ->
+                JSONObject().put("title", post.title).put("body", post.body).put("time", post.time)
+                    .put("views", post.views).put("comments", post.comments).put("pinned", post.pinned)
+                    .put("saved", post.saved).put("likes", post.likes).put("liked", post.liked)
+                    .put("edited", post.edited).put("attachment", post.attachment).put("mime", post.fileMime)
+                    .put("noteDurationMs", post.noteDurationMs).put("videoNote", post.videoNote)
+                    .put("thread", JSONArray(post.commentItems.map { comment ->
+                        JSONObject().put("id", comment.id).put("author", comment.author)
+                            .put("body", comment.body).put("time", comment.time).put("mine", comment.isMine)
+                            .put("replyAuthor", comment.replyToAuthor).put("reply", comment.replyToId)
+                            .put("likes", comment.likes).put("liked", comment.isLiked).put("edited", comment.edited)
+                    }))
+            }))
+        val serialized = state.toString()
+        if (lastSavedState == serialized) return true
+        try {
+            storage.save(channelId, state)
+            lastSavedState = serialized
+            storage.updateEntry(channelId) {
+                val post = posts.firstOrNull()
+                put("preview", post?.let { if (it.title == channelTitle) it.body.take(120) else it.title } ?: "Публикаций пока нет")
+                put("time", post?.time?.substringAfterLast(", ") ?: "")
+                put("draft", draft.isNotBlank())
+            }
+            return true
+        } catch (_: java.io.IOException) {
+            toast("Не удалось сохранить историю канала")
+            return false
+        }
+    }
+
+    override fun onStop() {
+        noteCapture.cancel()
+        recordingDialog?.dismiss()
+        notePlayer.stop()
+        notePlayback?.cancel()
+        notePlayback = null
+        if (storage.entry(channelId)?.optBoolean("removed") != true) saveChannel()
+        super.onStop()
+    }
+
     private fun updateSubscriptionButton() {
         findViewById<Button>(R.id.channelSubscribe).text =
             if (subscribed) "Вы подписаны" else "Подписаться"
@@ -306,9 +676,13 @@ class ChannelActivity : AppCompatActivity() {
 
     // Новые публикации размещаются над более старыми.
     private fun renderPosts() {
+        notePlayer.stop()
+        notePlayback?.cancel()
+        notePlayback = null
         postList.removeAllViews()
         posts.forEach { post -> postList.addView(createPostCard(post)) }
         updatePinnedPostBar()
+        saveChannel()
     }
 
     private fun createPostCard(post: ChannelPost): View {
@@ -366,6 +740,14 @@ class ChannelActivity : AppCompatActivity() {
         header.addView(menuButton)
         content.addView(header)
 
+        if (post.noteDurationMs != null) content.addView(channelNoteView(post))
+        if (post.attachment != null && post.noteDurationMs == null) {
+            content.addView(Button(this).apply {
+                text = "Открыть файл"
+                isAllCaps = false
+                setOnClickListener { openAttachment(post) }
+            })
+        }
         if (post.title != post.body) {
             content.addView(TextView(this).apply {
                 text = post.title
@@ -449,6 +831,7 @@ class ChannelActivity : AppCompatActivity() {
             menu.add("Скрыть пост").setOnMenuItemClickListener {
                 posts.remove(post)
                 renderPosts()
+                if (saveChannel()) post.attachment?.let { storage.deleteAttachment(channelId, it) }
                 true
             }
             menu.add("Пожаловаться").setOnMenuItemClickListener {
@@ -457,6 +840,7 @@ class ChannelActivity : AppCompatActivity() {
             }
             menu.add(if (post.saved) "Убрать из закладок" else "Добавить в закладки").setOnMenuItemClickListener {
                 post.saved = !post.saved
+                saveChannel()
                 toast(if (post.saved) "Добавлено в закладки" else "Убрано из закладок")
                 true
             }
@@ -467,13 +851,14 @@ class ChannelActivity : AppCompatActivity() {
                 toast(if (post.pinned) "Пост закреплён" else "Закрепление снято")
                 true
             }
-            menu.add("Редактировать пост").setOnMenuItemClickListener {
+            if (post.attachment == null && post.noteDurationMs == null) menu.add("Редактировать пост").setOnMenuItemClickListener {
                 editPost(post)
                 true
             }
             menu.add("Удалить пост").setOnMenuItemClickListener {
                 posts.remove(post)
                 renderPosts()
+                if (saveChannel()) post.attachment?.let { storage.deleteAttachment(channelId, it) }
                 true
             }
             show()
@@ -611,14 +996,17 @@ class ChannelActivity : AppCompatActivity() {
         var expanded: Boolean = false,
         var commentsExpanded: Boolean = false,
         var showAllComments: Boolean = false,
-        val commentItems: MutableList<PostComment> = mutableListOf()
+        val commentItems: MutableList<PostComment> = mutableListOf(),
+        val attachment: String? = null,
+        val fileMime: String? = null,
+        val noteDurationMs: Long? = null,
+        val videoNote: Boolean = false
     )
 
     companion object {
         const val EXTRA_TITLE = "channel_title"
         const val EXTRA_AVATAR = "channel_avatar"
         const val EXTRA_OWNED = "channel_owned"
-        private const val REQUEST_CHANNEL_ATTACHMENT = 702
     }
 }
 

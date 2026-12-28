@@ -1,0 +1,15 @@
+<resources>
+    <string name="recording_switch_to_rear">Switch to rear camera</string>
+    <string name="recording_switch_to_front">Switch to front camera</string>
+    <string name="recording_front">Front camera</string>
+    <string name="recording_rear">Rear camera</string>
+    <string name="recording_stop_preview">Stop recording and preview</string>
+    <string name="recording_starting">Starting…</string>
+    <string name="recording_permit_video">Allow microphone and camera access to record video notes</string>
+    <string name="recording_permit_audio">Allow microphone access to record voice messages</string>
+    <string name="recording_permission_ready">Access granted. Hold the record button again</string>
+    <string name="recording_failed">Recording failed. Check microphone or camera access and hold to record a little longer</string>
+    <string name="recording_play_failed">Could not play the recording</string>
+    <string name="recording_save_failed">Could not save the recording</string>
+    <string name="recording_lens_title">Camera for video notes</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="recording_demo">ДЕМО</string>
+    <string name="recording_cancel">Отменить запись</string>
+    <string name="recording_send">Отправить запись</string>
+    <string name="recording_lock">Зафиксировать запись</string>
+    <string name="recording_swipe_to_lock">↑ К замку</string>
+    <string name="recording_locked">Запись зафиксирована</string>
+</resources>

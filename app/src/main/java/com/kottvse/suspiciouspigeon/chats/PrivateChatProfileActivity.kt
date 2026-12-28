@@ -34,6 +34,9 @@ class PrivateChatProfileActivity : AppCompatActivity() {
     private val tabs = listOf("Медиа", "Файлы", "Ссылки")
     private var selectedTab = "Медиа"
     private var isMuted = false
+    private val storage by lazy { LocalChats(this) }
+    private val chatId by lazy { intent.getStringExtra(ChatConversationActivity.EXTRA_CHAT_ID)
+        ?: LocalChats.defaultId("Личные", title) }
     private lateinit var actions: LinearLayout
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabContent: LinearLayout
@@ -66,6 +69,7 @@ class PrivateChatProfileActivity : AppCompatActivity() {
                 putExtra(com.kottvse.suspiciouspigeon.profille.ProfileActivity.EXTRA_PROFILE_AVATAR, avatar)
             })
         }
+        isMuted = storage.entry(chatId)?.optBoolean("muted") ?: false
         render()
     }
 
@@ -82,6 +86,7 @@ class PrivateChatProfileActivity : AppCompatActivity() {
             Triple("●", "Чат") { finish() },
             Triple(if (isMuted) "♩" else "♫", "Уведомления") {
                 isMuted = !isMuted
+                storage.updateEntry(chatId) { put("muted", isMuted) }
                 renderActions()
                 toast(if (isMuted) "Уведомления выключены" else "Уведомления включены")
             }
@@ -129,56 +134,57 @@ class PrivateChatProfileActivity : AppCompatActivity() {
 
     private fun renderTabContent() {
         tabContent.removeAllViews()
-        if (selectedTab == "Медиа") {
-            val media = listOf("🖼️" to "Фото", "🎞️" to "Видео", "🎥" to "Кружки")
-            val grid = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            media.forEach { (icon, label) ->
-                grid.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = rounded(getColor(R.color.block), 18)
-                    setPadding(dp(8), dp(12), dp(8), dp(12))
-                    addView(TextView(this@PrivateChatProfileActivity).apply {
-                        text = icon
-                        textSize = 30f
-                        gravity = Gravity.CENTER
-                    })
-                    addView(TextView(this@PrivateChatProfileActivity).apply {
-                        text = label
-                        textSize = 12f
-                        gravity = Gravity.CENTER
-                        setTextColor(getColor(R.color.text_secondary))
-                    })
-                }, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
-                    marginEnd = dp(8)
-                })
-            }
-            tabContent.addView(grid)
-            return
+        val messages = runCatching { storage.load(chatId)?.optJSONArray("messages").objects() }.getOrDefault(emptyList())
+        val entries = if (selectedTab == "Ссылки") {
+            val url = Regex("https?://[^\\s<>]+")
+            messages.flatMap { row -> url.findAll(row.optString("body")).map { it.value }.toList() }
+                .distinct().map { Triple(it, android.net.Uri.parse(it), null) }
+        } else messages.asReversed().filter {
+            val kind = it.optString("mediaKind")
+            if (selectedTab == "Медиа") kind == "image" || kind == "gif" || it.optString("mime").startsWith("video/")
+            else kind == "file" && !it.optString("mime").startsWith("video/")
+        }.mapNotNull { row ->
+            val key = row.optionalString("attachment") ?: return@mapNotNull null
+            val name = row.optString("fileName", "Вложение")
+            val uri = storage.attachmentUri(chatId, key, name) ?: return@mapNotNull null
+            Triple(name, uri, row.optionalString("mime") ?: "application/octet-stream")
         }
-        val entries = when (selectedTab) {
-            "Файлы" -> listOf("📄  План встречи.pdf", "📦  app-debug.apk")
-            else -> listOf("Ссылка на профиль", "GitHub")
+        if (entries.isEmpty()) {
+            tabContent.addView(TextView(this).apply {
+                text = when (selectedTab) {
+                    "Медиа" -> "В чате пока нет фото и видео"
+                    "Файлы" -> "В чате пока нет файлов"
+                    else -> "В чате пока нет ссылок"
+                }
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+                setTextColor(getColor(R.color.text_secondary))
+            })
+            return
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(getColor(R.color.block), 18)
+            setBackgroundResource(R.drawable.bg_styled_dialog)
             clipToOutline = true
         }
-        entries.forEachIndexed { index, entry ->
+        entries.forEach { (name, uri, mime) ->
             card.addView(TextView(this).apply {
-                text = entry
+                text = name
                 textSize = 15f
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16), dp(15), dp(16), dp(15))
+                setPadding(dp(16), dp(14), dp(16), dp(14))
                 setTextColor(getColor(R.color.text_primary))
-            })
-            if (index < entries.lastIndex) card.addView(View(this).apply {
-                setBackgroundColor(getColor(R.color.outline))
-                layoutParams = LinearLayout.LayoutParams(-1, dp(1))
+                setOnClickListener {
+                    try {
+                        val viewer = Intent(Intent.ACTION_VIEW)
+                        if (mime == null) viewer.data = uri else {
+                            viewer.setDataAndType(uri, mime)
+                            viewer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(viewer)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        toast("Нет приложения для открытия")
+                    }
+                }
             })
         }
         tabContent.addView(card)
