@@ -10,7 +10,7 @@ import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 // Хост существующего экрана авторизации и перехода к созданию аккаунта.
-class MainActivity : AppCompatActivity() {
+class MainActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -34,4 +34,3 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-

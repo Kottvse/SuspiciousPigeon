@@ -33,9 +33,14 @@ internal class ChatNotePlayer(private val context: Context, private val onError:
     inner class Controls(
         val uri: Uri,
         val texture: TextureView?,
-        val draw: (Float, Boolean) -> Unit
+        private val render: (Float, Boolean) -> Unit
     ) {
+        fun draw(seconds: Float, playing: Boolean) {
+            render(seconds, playing)
+            if (current === this) onPlayback?.invoke(seconds, playing)
+        }
         var offsetMs = 0
+        var completed: (() -> Unit)? = null
 
         init {
             draw(0f, false)
@@ -107,7 +112,7 @@ internal class ChatNotePlayer(private val context: Context, private val onError:
             media.setOnVideoSizeChangedListener { source, _, _ ->
                 if (player === source) updateVideoCrop(source)
             }
-            media.setOnCompletionListener { if (player === it) stop() }
+            media.setOnCompletionListener { if (player === it) { stop(); control.completed?.invoke() } }
             media.setOnErrorListener { source, _, _ ->
                 if (player === source) {
                     stop()
@@ -135,7 +140,10 @@ internal class ChatNotePlayer(private val context: Context, private val onError:
         val control = current ?: return
         if (!prepared || !playRequested || (control.texture != null && surface == null)) return
         val media = player ?: return
-        if (!media.isPlaying) media.start()
+        if (!media.isPlaying) {
+            media.start()
+            media.playbackParams = media.playbackParams.setSpeed(speed)
+        }
         handler.removeCallbacks(tick)
         tick.run()
     }
@@ -151,6 +159,14 @@ internal class ChatNotePlayer(private val context: Context, private val onError:
         })
     }
 
+    var speed = 1f
+        private set
+    fun cycleSpeed() {
+        speed = when (speed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+        player?.takeIf { prepared && it.isPlaying }?.let { it.playbackParams = it.playbackParams.setSpeed(speed) }
+    }
+    var onPlayback: ((Float, Boolean) -> Unit)? = null
+    fun toggleActive() = current?.toggle()
     fun stop() {
         val control = current
         current = null
@@ -162,6 +178,7 @@ internal class ChatNotePlayer(private val context: Context, private val onError:
         prepared = false
         playRequested = false
         control?.offsetMs = 0
-        control?.draw?.invoke(0f, false)
+        control?.draw(0f, false)
+        onPlayback?.invoke(-1f, false)
     }
 }

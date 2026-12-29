@@ -26,7 +26,7 @@ import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.showProfileContent
 
 // Экран профиля и управления каналом, отдельно от его публикаций.
-class ChannelProfileActivity : AppCompatActivity() {
+class ChannelProfileActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     companion object {
         const val EXTRA_TITLE = "channel_profile_title"
         const val EXTRA_AVATAR = "channel_profile_avatar"

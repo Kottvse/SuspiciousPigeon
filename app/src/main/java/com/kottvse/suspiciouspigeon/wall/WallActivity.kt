@@ -1,4 +1,4 @@
-﻿package com.kottvse.suspiciouspigeon.wall
+package com.kottvse.suspiciouspigeon.wall
 
 import android.content.Intent
 import android.graphics.Color
@@ -38,7 +38,7 @@ import java.util.Date
 import java.util.Locale
 
 // Главный экран ленты с локальными тестовыми публикациями.
-class WallActivity : AppCompatActivity() {
+class WallActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private var ownName = "Александр Воронов"
     private var ownTag = "@voronov"
     private var ownPhoto: String? = null
@@ -523,12 +523,3 @@ class WallActivity : AppCompatActivity() {
         val commentItems: MutableList<PostComment> = mutableListOf()
     )
 }
-
-
-
-
-
-
-
-
-

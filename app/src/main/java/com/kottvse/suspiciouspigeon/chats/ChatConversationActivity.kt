@@ -4,6 +4,9 @@ import android.animation.ValueAnimator
 import android.view.TextureView
 import androidx.camera.view.PreviewView
 import android.content.Intent
+import com.kottvse.suspiciouspigeon.modern
+import com.kottvse.suspiciouspigeon.design
+import com.kottvse.suspiciouspigeon.glass
 import android.content.res.ColorStateList
 import android.view.HapticFeedbackConstants
 import android.view.ViewConfiguration
@@ -13,7 +16,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.net.Uri
 import androidx.lifecycle.lifecycleScope
 import androidx.activity.addCallback
-import android.widget.SeekBar
+
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +65,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 // Кликабельный локальный прототип личного чата и беседы.
-class ChatConversationActivity : AppCompatActivity() {
+class ChatConversationActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var messageList: LinearLayout
     private lateinit var messageInput: EditText
     private lateinit var conversationScroll: NestedScrollView
@@ -125,6 +128,9 @@ class ChatConversationActivity : AppCompatActivity() {
     private var currentStickerPack = "recent"
     private enum class PickerPage { EMOJI, STICKERS }
     private var replyingToMessage: DemoMessage? = null
+    private val music = MusicDialog(this)
+    private val trash = mutableListOf<DemoMessage>()
+    private val draftSave = Runnable { if (!isFinishing && !isDestroyed && storage.entry(chatId)?.optBoolean("removed") != true) persistHistory() }
     private val messages = mutableListOf<DemoMessage>()
     private var muted = false
     private val storage by lazy { LocalChats(this) }
@@ -146,6 +152,34 @@ class ChatConversationActivity : AppCompatActivity() {
     private var currentPinnedIndex = 0
     private var importingAttachments = false
     private var pendingAttachments = emptyList<Uri>()
+    private val backup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { storage.exportChat(chatId,uri) } }
+            toast(if (result.isSuccess) "Копия сохранена" else "Ошибка копирования. Проверьте вложения и размер чата")
+        }
+    }
+    private val wallpaper = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            appearance.edit().putString("wall:$chatId",uri.toString()).apply()
+            applyWall()
+        }.onFailure { toast("Не удалось открыть фото") }
+    }
+    private fun applyWall() {
+        val path = appearance.getString("wall:$chatId",null)
+        conversationScroll.background = null
+        if (!modern || path == null) return
+        lifecycleScope.launch {
+            val image = withContext(Dispatchers.IO) { runCatching {
+                android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(contentResolver,Uri.parse(path))) { decoder, info, _ ->
+                    decoder.setTargetSampleSize(((maxOf(info.size.width,info.size.height)+1599)/1600).coerceAtLeast(1))
+                }
+            }.getOrNull() }
+            if (image != null && path == appearance.getString("wall:$chatId",null)) {
+                conversationScroll.background = android.graphics.drawable.BitmapDrawable(resources,image).apply { alpha = 115 }
+            }
+        }
+    }
     private val attachmentPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val distinct = uris.distinct()
         pendingAttachments = distinct.take(10)
@@ -156,12 +190,26 @@ class ChatConversationActivity : AppCompatActivity() {
     private fun confirmAttachments() {
         val picked = pendingAttachments
         val names = picked.map { uri ->
+            if (uri.scheme == "file") return@map "Изменённое фото.jpg"
             runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
                 null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }
                 .getOrNull() ?: "Вложение"
         }
         AlertDialog.Builder(this).setTitle("Отправить файлы (${picked.size})?")
-            .setMessage(names.joinToString("\n").take(800))
+            .setMessage("Оригиналы отправляются без сжатия.\n" + names.joinToString("\n").take(800))
+            .apply {
+                val photos = picked.filter { it.scheme == "file" || contentResolver.getType(it)?.startsWith("image/") == true }
+                if (photos.isNotEmpty()) setNeutralButton("Редактор") { _,_ ->
+                    AlertDialog.Builder(this@ChatConversationActivity).setTitle("Выберите фото")
+                        .setItems(photos.map { names[picked.indexOf(it)] }.toTypedArray()) { _,i ->
+                            val old = photos[i]
+                            photoStudio(old) { uri ->
+                                if (uri != null) pendingAttachments = picked.map { if(it == old) uri else it }
+                                confirmAttachments()
+                            }
+                        }.setOnCancelListener { confirmAttachments() }.show()
+                }
+            }
             .setNegativeButton("Отмена") { _, _ -> pendingAttachments = emptyList() }
             .setPositiveButton("Отправить") { _, _ ->
                 pendingAttachments = emptyList()
@@ -193,6 +241,7 @@ class ChatConversationActivity : AppCompatActivity() {
                 files.forEach { storage.deleteAttachment(chatId, it.key) }
                 return@launch
             }
+            val albumId = if (files.count { it.mime.startsWith("image/") } > 1) UUID.randomUUID().toString() else null
             files.forEach { file ->
                 val kind = when {
                     file.mime == "image/gif" -> "gif"
@@ -200,7 +249,7 @@ class ChatConversationActivity : AppCompatActivity() {
                     else -> "file"
                 }
                 messages.add(DemoMessage("Вы", "", true, currentMessageTime(), replyTo = replyingToMessage,
-                    mediaKind = kind, mediaUri = storage.attachmentUri(chatId, file.key, file.name),
+                    mediaKind = kind, album = if (kind == "file") null else albumId, mediaUri = storage.attachmentUri(chatId, file.key, file.name),
                     fileName = file.name, fileMimeType = file.mime, attachment = file.key,
                     fileSizeLabel = android.text.format.Formatter.formatShortFileSize(this@ChatConversationActivity, file.size)))
             }
@@ -217,8 +266,18 @@ class ChatConversationActivity : AppCompatActivity() {
         }
     }
 
+    private fun audioTracks() = messages.mapNotNull { m ->
+        if (m.mediaKind == "file" && m.fileMimeType?.startsWith("audio/") == true && m.mediaUri != null)
+            (m.fileName ?: "Аудио") to m.mediaUri else null
+    }
     private fun openAttachment(message: DemoMessage, share: Boolean = false) {
         val uri = message.mediaUri ?: return toast("Файл недоступен")
+        if (!share && message.mediaKind == "file" && message.fileMimeType?.startsWith("audio/") == true) {
+            val tracks = audioTracks()
+            stopPlayback()
+            music.play(tracks,tracks.indexOfFirst { it.second == uri }.coerceAtLeast(0))
+            return
+        }
         val fileIntent = Intent(if (share) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
             val mime = message.fileMimeType ?: "application/octet-stream"
             if (share) {
@@ -269,6 +328,25 @@ class ChatConversationActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.conversationAvatar).text = chatAvatar
         messageList = findViewById(R.id.messageList)
         messageInput = findViewById(R.id.messageInput)
+        val strip = findViewById<View>(R.id.audioStrip)
+        val title = findViewById<TextView>(R.id.audioTitle)
+        val speed = findViewById<TextView>(R.id.audioSpeed)
+        title.setOnClickListener { notePlayer.toggleActive() }
+        speed.setOnClickListener { notePlayer.cycleSpeed(); speed.text = "${notePlayer.speed}×" }
+        speed.setOnLongClickListener {
+            AlertDialog.Builder(this).setTitle("Скорость").setItems(arrayOf("1×","1.5×","2×")) { _, index ->
+                val target = floatArrayOf(1f,1.5f,2f)[index]
+                while (notePlayer.speed != target) notePlayer.cycleSpeed()
+                speed.text = "$target×"
+            }.show()
+            true
+        }
+        findViewById<View>(R.id.audioClose).setOnClickListener { stopPlayback() }
+        notePlayer.onPlayback = { seconds, playing ->
+            strip.visibility = if (seconds < 0f || recordingReview) View.GONE else View.VISIBLE
+            title.text = (if (playing) "Ⅱ   " else "▶   ") + formatDuration(seconds) + "   ·   Запись"
+            speed.text = "${notePlayer.speed}×"
+        }
         conversationScroll = findViewById(R.id.conversationScroll)
         replyPreview = findViewById(R.id.replyPreview)
         emojiStickerPanel = findViewById(R.id.emojiStickerPanel)
@@ -327,11 +405,27 @@ class ChatConversationActivity : AppCompatActivity() {
             }
         }
         sendButton.setOnClickListener { sendMessage() }
+        sendButton.setOnLongClickListener {
+            AlertDialog.Builder(this).setTitle("Отправить сообщение")
+                .setItems(arrayOf("Без звука", "Жирным", "Курсивом", "Спойлер", "Исчезнет через минуту",
+                    "Исчезнет через сутки", "Голубиная почта · выбрать дату")) { _, i ->
+                    when (i) {
+                        0 -> sendMessage(silent = true)
+                        1,2,3 -> sendMessage(style = i)
+                        4,5 -> sendMessage(expires = System.currentTimeMillis() + if (i == 4) 60000L else 86400000L)
+                        6 -> scheduleLetter()
+                    }
+                }.show()
+            true
+        }
         updateComposerActions()
         messageInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateComposerActions()
-            override fun afterTextChanged(s: Editable?) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                recordingHandler.removeCallbacks(draftSave)
+                recordingHandler.postDelayed(draftSave,1200L)
+            }
         })
         messageStickerButton.setOnClickListener { toggleEmojiStickerPanel() }
         messageInput.setOnClickListener {
@@ -402,7 +496,10 @@ class ChatConversationActivity : AppCompatActivity() {
                 storage.entry(chatId)?.optBoolean("removed") != true
             ) loadDemoChat()
         } else {
-            val rows = existing.optJSONArray("messages").objects()
+            letters.addAll(existing.optJSONArray("letters").objects())
+            val allRows = existing.optJSONArray("messages").objects()
+            trash.addAll(allRows.filter { it.optInt("deletedIndex",-1) >= 0 }.map { readMessage(it) })
+            val rows = allRows.filter { it.optInt("deletedIndex",-1) < 0 }
             messages.addAll(rows.map { row -> readMessage(row) })
             val byId = messages.associateBy { it.id }
             rows.zip(messages).forEach { (row, message) ->
@@ -447,9 +544,14 @@ class ChatConversationActivity : AppCompatActivity() {
             mediaSource = row.optionalString("source"),
             mediaUri = fileKey?.let { storage.attachmentUri(chatId, it, fileName) },
             stickerEmoji = row.optionalString("emoji"), fileName = fileName,
+            peaks = row.optString("peaks"),
             fileSizeLabel = row.optString("fileSize", "Файл"), fileMimeType = row.optionalString("mime"),
             durationSeconds = row.optDouble("duration").takeIf(Double::isFinite)?.toFloat(),
-            id = row.getString("id"), attachment = fileKey
+            id = row.getString("id"), attachment = fileKey,
+            revisions = row.optJSONArray("revisions").strings().toMutableList(),
+            expires = row.optLong("expires"), silent = row.optBoolean("silent"),
+            style = row.optInt("style"), options = row.optJSONArray("options").strings(),
+            vote = row.optInt("vote",-1), deletedIndex = row.optInt("deletedIndex",-1), album = row.optionalString("album"), created23 = row.optLong("created23",0)
         )
     }
 
@@ -457,18 +559,23 @@ class ChatConversationActivity : AppCompatActivity() {
         if (!historyReadable) return
         val currentIds = messages.mapTo(mutableSetOf()) { it.id }
         val state = JSONObject()
+            .put("letters",JSONArray(letters))
             .put("draft", messageInput.text.toString())
             .put("draftReply", (replyingToMessage ?: restoredReply)?.id)
             .put("pinned", JSONArray(pinnedMessages.map { it.id }))
-            .put("messages", JSONArray(messages.map { message ->
+            .put("messages", JSONArray((messages + trash).map { message ->
                 JSONObject().put("id", message.id).put("sender", message.sender)
                     .put("body", message.body).put("outgoing", message.isOutgoing)
+                    .put("revisions", JSONArray(message.revisions)).put("expires", message.expires)
+                    .put("silent", message.silent).put("style", message.style)
+                    .put("deletedIndex", message.deletedIndex).put("album",message.album).put("created23",message.created23)
+                    .put("options", JSONArray(message.options)).put("vote",message.vote)
                     .put("time", message.time).put("avatar", message.avatar)
                     .put("reply", message.replyTo?.id?.takeIf(currentIds::contains))
                     .put("reactions", JSONObject(message.reactions)).put("myReaction", message.myReaction)
                     .put("mediaKind", message.mediaKind).put("source", message.mediaSource)
                     .put("attachment", message.attachment).put("emoji", message.stickerEmoji)
-                    .put("fileName", message.fileName).put("fileSize", message.fileSizeLabel).put("mime", message.fileMimeType)
+                    .put("fileName", message.fileName).put("peaks", message.peaks).put("fileSize", message.fileSizeLabel).put("mime", message.fileMimeType)
                     .put("duration", message.durationSeconds?.toDouble())
             }))
         val serialized = state.toString()
@@ -497,7 +604,18 @@ class ChatConversationActivity : AppCompatActivity() {
         if (isSupport) getSharedPreferences("support_demo", MODE_PRIVATE).edit().remove("chat").apply()
     }
 
+    private val gate = ChatGate(this)
+    override fun onStart() {
+        super.onStart()
+        gate.check(chatId)
+        applyWall()
+        if (::messageInput.isInitialized) processTimers()
+    }
+
     override fun onStop() {
+        music.close()
+        recordingHandler.removeCallbacks(draftSave)
+        recordingHandler.removeCallbacks(timerTask)
         pendingHold?.let(recordingHandler::removeCallbacks)
         pendingHold = null
         previewDialog?.dismiss()
@@ -597,9 +715,13 @@ class ChatConversationActivity : AppCompatActivity() {
     }
 
     // Отображаем тестовую переписку пузырями, различая отправителя выравниванием.
+    private val voices = mutableMapOf<String, ChatNotePlayer.Controls>()
+    private val appearance by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private fun renderMessages(preserveScrollY: Int? = null) {
         stopPlayback()
         messageList.removeAllViews()
+        voices.clear()
+        val tint = intArrayOf(0xff479ee6.toInt(), 0xffed8026.toInt(), 0xff24b294.toInt(), 0xff9565da.toInt())[appearance.getInt(chatId, 0)]
         messages.forEach { message ->
             val messageRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -610,11 +732,20 @@ class ChatConversationActivity : AppCompatActivity() {
                 ).apply { bottomMargin = dp(8) }
             }
             val bubble = MaterialCardView(this).apply {
-                radius = dp(16).toFloat()
+                radius = dp(if (modern) intArrayOf(21,6,30)[design.getInt("shape",0)] else 16).toFloat()
                 cardElevation = 0f
                 // Стикер и видеокружок сохраняют круглый контент без прямоугольной подложки.
                 val roundMedia = message.mediaKind == "sticker" || message.mediaKind == "video_note"
-                setCardBackgroundColor(if (roundMedia) android.graphics.Color.TRANSPARENT else getColor(R.color.block))
+                setCardBackgroundColor(if (roundMedia) android.graphics.Color.TRANSPARENT else if (message.isOutgoing)
+                    androidx.core.graphics.ColorUtils.blendARGB(getColor(R.color.block), tint, 0.22f)
+                    else getColor(R.color.block))
+                if (modern && !roundMedia) {
+                    val color = if (message.isOutgoing) androidx.core.graphics.ColorUtils.blendARGB(
+                        getColor(R.color.background), tint, .38f) else getColor(R.color.background)
+                    setCardBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(color,
+                        intArrayOf(242,204,153)[design.getInt("opacity",0)]))
+                    strokeWidth = 0
+                }
                 if (roundMedia) strokeWidth = 0
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -724,16 +855,48 @@ class ChatConversationActivity : AppCompatActivity() {
                 })
                 else -> content.addView(TextView(this).apply {
                     text = formatCustomEmojiText(message.body, dp(30))
+                    when (message.style) {
+                        1 -> setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        2 -> setTypeface(typeface, android.graphics.Typeface.ITALIC)
+                        3 -> {
+                            text = "▧  Показать спойлер"
+                            setOnClickListener {
+                                text = formatCustomEmojiText(message.body, dp(30))
+                                setOnClickListener { showMessageActions(this, message) }
+                            }
+                            setOnLongClickListener { showMessageActions(this, message); true }
+                        }
+                    }
                     textSize = 16f
                     setTextColor(getColor(R.color.text_primary))
                 })
             }
             content.addView(TextView(this).apply {
-                text = message.time
+                text = (if (message.silent) "🔕  " else "") +
+                    (if (message.expires > 0) "◷  " else "") +
+                    (if (message.revisions.isNotEmpty()) "изменено  " else "") + message.time
                 textSize = 10f
                 gravity = Gravity.END
                 setTextColor(getColor(R.color.text_secondary))
             })
+            if (message.album != null) content.addView(TextView(this).apply {
+                val photos = messages.filter { it.album == message.album }
+                text = "▦  Альбом · ${photos.indexOfFirst { it === message } + 1} / ${photos.size}"
+                setPadding(0,dp(8),0,dp(8))
+                setOnClickListener { gallery(photos,"Альбом") }
+            })
+            message.options.forEachIndexed { index, label ->
+                content.addView(TextView(this).apply {
+                    text = (if (message.vote == index) "●  " else "○  ") + label
+                    setTextColor(getColor(if (message.vote == index) R.color.navigation_active else R.color.text_primary))
+                    setPadding(dp(6),dp(10),dp(6),dp(10))
+                    setOnClickListener {
+                        message.vote = if (message.vote == index) -1 else index
+                        persistHistory()
+                        renderMessages(conversationScroll.scrollY)
+                    }
+                })
+            }
             bubble.addView(content)
 
             // Реакции — компактные кликабельные плашки у нижнего края пузыря.
@@ -762,11 +925,62 @@ class ChatConversationActivity : AppCompatActivity() {
                     })
                 }
                 content.addView(reactionRow)
+                if (animateReaction == message.id && motion == Motion.ALL) {
+                    reactionRow.scaleX = .75f
+                    reactionRow.scaleY = .75f
+                    reactionRow.animate().scaleX(1f).scaleY(1f).setDuration(240)
+                        .setInterpolator(android.view.animation.OvershootInterpolator()).start()
+                }
             }
             // Короткое нажатие открывает действия и быстрый выбор реакции.
+            var x0 = 0f
+            var y0 = 0f
+            var drag = false
+            bubble.setOnTouchListener { v, e ->
+                val dx = e.rawX - x0
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; drag = false }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (design.getInt("swipe23",0) != 2 && !drag && dx > dp(12) && dx > kotlin.math.abs(e.rawY - y0)) {
+                            drag = true
+                            v.animate().cancel()
+                            v.parent.requestDisallowInterceptTouchEvent(true)
+                            v.isPressed = false
+                        }
+                        if (drag) v.translationX = dx.coerceIn(0f, dp(80).toFloat())
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (drag) {
+                        v.parent.requestDisallowInterceptTouchEvent(false)
+                        v.animate().translationX(0f).setDuration(140).start()
+                        if (e.actionMasked == MotionEvent.ACTION_UP && dx >= dp(56)) {
+                            if (design.getInt("swipe23",0) == 1) toggleReaction(message,"❤️")
+                            else setReplyPreview(message)
+                        }
+                    }
+                }
+                drag
+            }
+            var waitingTap = false
+            val singleTap = Runnable {
+                waitingTap = false
+                if (bubble.isAttachedToWindow) {
+                    if (message.mediaKind == "sticker") showStickerPackSheet(message)
+                    else showMessageActions(bubble, message)
+                }
+            }
             bubble.setOnClickListener {
-                if (message.mediaKind == "sticker") showStickerPackSheet(message)
-                else showMessageActions(bubble, message)
+                if (waitingTap) {
+                    bubble.removeCallbacks(singleTap)
+                    waitingTap = false
+                    when (val choice = design.getInt("tap23",0)) {
+                        3 -> setReplyPreview(message)
+                        4 -> showMessageActions(bubble,message)
+                        else -> toggleReaction(message,listOf("❤️","👍","🔥")[choice])
+                    }
+                } else {
+                    waitingTap = true
+                    bubble.postDelayed(singleTap, android.view.ViewConfiguration.getDoubleTapTimeout().toLong())
+                }
             }
 
             // Оборачиваем пузырь и реакции в вертикальную колонку, оставляя место для аватара.
@@ -783,6 +997,7 @@ class ChatConversationActivity : AppCompatActivity() {
             }
             messageList.addView(messageRow)
         }
+        animateReaction = null
         updatePinnedMessage()
         conversationScroll.post {
             if (preserveScrollY != null) {
@@ -955,8 +1170,32 @@ class ChatConversationActivity : AppCompatActivity() {
             })
         }
         dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setView(panel)
+            .setView(android.widget.ScrollView(this).apply { addView(panel) })
             .create()
+        action("Ветка обсуждения", "↳") { dialog.dismiss(); threadFor(message) }
+        if (message.body.isNotBlank()) {
+            action("Цитировать фрагмент", "❞") {
+                dialog.dismiss()
+                val quote = EditText(this).apply {
+                    setText(message.body)
+                    setTextIsSelectable(true)
+                    keyListener = null
+                    setSelection(0,length())
+                }
+                AlertDialog.Builder(this).setTitle("Выделите фрагмент").setView(quote)
+                    .setPositiveButton("Цитировать") { _,_ ->
+                        val start = minOf(quote.selectionStart,quote.selectionEnd)
+                        val end = maxOf(quote.selectionStart,quote.selectionEnd)
+                        if (start >= 0 && end > start) {
+                            messageInput.text.insert(0,"«" + quote.text.subSequence(start,end) + "»\n")
+                            messageInput.setSelection(messageInput.length())
+                            setReplyPreview(message)
+                            showKeyboard()
+                        } else toast("Нет выделения")
+                    }.setNegativeButton("Отмена",null).show()
+            }
+            action("Перевести", "文") { dialog.dismiss(); translateMessage(message.body) }
+        }
         if (message.attachment != null) {
             action("Открыть файл", "▤") { dialog.dismiss(); openAttachment(message) }
             action("Поделиться файлом", "➦") { dialog.dismiss(); openAttachment(message, share = true) }
@@ -1003,6 +1242,11 @@ class ChatConversationActivity : AppCompatActivity() {
             toast(if (isPinned) "Закрепление снято" else "Сообщение закреплено")
         }
         if (message.isOutgoing && message.mediaKind == null) {
+            if (message.revisions.isNotEmpty()) action("История изменений", "◷") {
+                dialog.dismiss()
+                AlertDialog.Builder(this).setTitle("Предыдущие версии")
+                    .setItems(message.revisions.asReversed().toTypedArray(), null).show()
+            }
             action("Изменить", "✎") {
                 dialog.dismiss()
                 val input = EditText(this).apply {
@@ -1016,6 +1260,7 @@ class ChatConversationActivity : AppCompatActivity() {
                     .setPositiveButton("Сохранить") { _, _ ->
                         val updated = input.text.toString().trim()
                         if (updated.isNotBlank()) {
+                            message.revisions.add(message.body)
                             message.body = updated
                             persistHistory()
                             renderMessages(conversationScroll.scrollY)
@@ -1026,18 +1271,26 @@ class ChatConversationActivity : AppCompatActivity() {
         if (message.isOutgoing) {
             action("Удалить", "⌫") {
                 dialog.dismiss()
-                messages.remove(message)
+                val index = messages.indexOfFirst { it === message }
+                if (index < 0) return@action
+                message.deletedIndex = index
+                trash.add(message)
+                messages.removeAt(index)
                 removePinnedMessage(message)
                 messages.filter { it.replyTo === message }.forEach { it.replyTo = null }
                 if (replyingToMessage === message) clearReplyPreview()
-                message.attachment?.takeIf { key -> messages.none { it.attachment == key } }
-                    ?.let(discardAttachments::add)
+                toast("Перемещено в корзину")
                 persistHistory()
                 renderMessages(conversationScroll.scrollY)
             }
         }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.show()
+        if (android.os.Build.VERSION.SDK_INT >= 31 && design.getBoolean("blur23",false)) {
+            val root = findViewById<View>(R.id.chatConversationRoot)
+            root.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(12f,12f,android.graphics.Shader.TileMode.CLAMP))
+            dialog.setOnDismissListener { root.setRenderEffect(null) }
+        }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(dp(300), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
     }
@@ -1184,6 +1437,7 @@ class ChatConversationActivity : AppCompatActivity() {
     }
 
     // Переключаем собственную реакцию, сохраняя счётчики реакций других участников.
+    private var animateReaction: String? = null
     private fun toggleReaction(message: DemoMessage, emoji: String) {
         // Перерисовка списка не должна перескакивать к последнему сообщению.
         val currentScrollY = conversationScroll.scrollY
@@ -1195,6 +1449,7 @@ class ChatConversationActivity : AppCompatActivity() {
             message.myReaction = null
         } else {
             message.myReaction = emoji
+            animateReaction = message.id
             message.reactions[emoji] = (message.reactions[emoji] ?: 0) + 1
         }
         persistHistory()
@@ -1222,11 +1477,15 @@ class ChatConversationActivity : AppCompatActivity() {
         replyPreview.visibility = View.GONE
     }
 
-    private fun sendMessage() {
+    private fun sendMessage(silent: Boolean = false, style: Int = 0, expires: Long = 0) {
         if (isBlocked) return toast(getString(R.string.pref_blocked_hint))
         val body = messageInput.text.toString().trim()
         if (body.isEmpty()) return
-        messages.add(DemoMessage("Вы", body, true, currentMessageTime(), replyTo = replyingToMessage))
+        messages.add(DemoMessage("Вы", body, true, currentMessageTime(), replyTo = replyingToMessage,
+            silent = silent, style = style, expires = expires))
+        val rewards = getSharedPreferences("feathers",0)
+        rewards.edit().putInt("count", rewards.getInt("count",0) + 1).apply()
+        if (expires > 0) planTimer()
         if (isSupport) {
             messages.add(DemoMessage(chatTitle, getString(R.string.menu_support_answer), false, currentMessageTime(), chatAvatar))
         }
@@ -1235,15 +1494,312 @@ class ChatConversationActivity : AppCompatActivity() {
         updateComposerActions()
         persistHistory()
         renderMessages()
+        if (modern && motion == Motion.ALL) {
+            messageList.getChildAt(messageList.childCount - 1)?.apply {
+                alpha = 0f
+                translationY = dp(16).toFloat()
+                animate().alpha(1f).translationY(0f).setDuration(210).start()
+            }
+        }
     }
 
     // Действия над текущим диалогом остаются локальными заглушками.
+    private val letters = mutableListOf<JSONObject>()
+    private val timerTask = Runnable { processTimers() }
+    private fun planTimer() {
+        recordingHandler.removeCallbacks(timerTask)
+        val due = (letters.map { it.optLong("at") } + (messages + trash).map { it.expires })
+            .filter { it > 0 }.minOrNull() ?: return
+        recordingHandler.postDelayed(timerTask, (due - System.currentTimeMillis()).coerceAtLeast(100))
+    }
+    private fun processTimers() {
+        val now = System.currentTimeMillis()
+        val expired = (messages + trash).filter { it.expires in 1..now }.map { it.id }.toSet()
+        val due = letters.filter { it.optLong("at") <= now }.sortedBy { it.optLong("at") }
+        if (expired.isNotEmpty() || due.isNotEmpty()) {
+            messages.removeAll { it.id in expired }
+            trash.removeAll { it.id in expired }
+            pinnedMessages.removeAll { it.id in expired }
+            messages.forEach { if (it.replyTo?.id in expired) it.replyTo = null }
+            if (replyingToMessage?.id in expired) clearReplyPreview()
+            letters.removeAll(due.toSet())
+            due.forEach { messages.add(DemoMessage("Вы",it.optString("body"),true,
+                android.text.format.DateFormat.format("HH:mm", it.optLong("at")).toString())) }
+            persistHistory()
+            renderMessages()
+        }
+        planTimer()
+    }
+    private fun scheduleLetter() {
+        val text = messageInput.text.toString().trim()
+        if (isBlocked || text.isEmpty()) return
+        val cal = java.util.Calendar.getInstance()
+        android.app.DatePickerDialog(this, { _,y,m,d ->
+            android.app.TimePickerDialog(this, { _,h,min ->
+                cal.set(y,m,d,h,min,0)
+                if (cal.timeInMillis <= System.currentTimeMillis()) toast("Выберите будущее время")
+                else {
+                    letters.add(JSONObject().put("at",cal.timeInMillis).put("body",text))
+                    messageInput.text.clear()
+                    clearReplyPreview()
+                    persistHistory()
+                    planTimer()
+                    toast("Письмо сохранено на устройстве")
+                }
+            },cal.get(11),cal.get(12),true).show()
+        },cal.get(1),cal.get(2),cal.get(5)).show()
+    }
+
+    private fun threadFor(message: DemoMessage) {
+        val members = mutableListOf(message)
+        val seen = mutableSetOf(message.id)
+        messages.forEach { if (it.replyTo?.id in seen && seen.add(it.id)) members.add(it) }
+        AlertDialog.Builder(this).setTitle("Ветка · ${members.size}")
+            .setItems(members.map { it.sender + " · " + messagePreview(it) }.toTypedArray()) { _, i ->
+                setReplyPreview(members[i])
+                showKeyboard()
+            }.setNegativeButton("Закрыть",null)
+            .setPositiveButton("Ответить") { _,_ -> setReplyPreview(message); showKeyboard() }.show()
+    }
+
+    private fun openTrash() {
+        val items = trash.toList()
+        AlertDialog.Builder(this).setTitle("Корзина · ${items.size}").apply {
+            if (items.isEmpty()) setMessage("Здесь появятся удалённые сообщения")
+            else {
+                setItems(items.map { it.time + " · " + messagePreview(it) }.toTypedArray()) { _,i ->
+                    val m = items[i]
+                    if (m.expires > 0 && m.expires <= System.currentTimeMillis()) toast("Срок сообщения истёк")
+                    else if (trash.remove(m)) {
+                        messages.add(m.deletedIndex.coerceIn(0,messages.size),m)
+                        m.deletedIndex = -1
+                        persistHistory()
+                        planTimer()
+                        renderMessages()
+                        toast("Восстановлено")
+                    }
+                }
+                setNeutralButton("Очистить") { _,_ ->
+                    AlertDialog.Builder(this@ChatConversationActivity).setTitle("Удалить содержимое корзины навсегда?")
+                        .setNegativeButton("Назад",null).setPositiveButton("Удалить") { _,_ ->
+                            trash.mapNotNull { it.attachment }.filter { key -> messages.none { it.attachment == key } }.forEach(discardAttachments::add)
+                            trash.clear()
+                            persistHistory()
+                        }.show()
+                }
+            }
+        }.setNegativeButton("Закрыть",null).show()
+    }
+
+    private fun gallery(files: List<DemoMessage>, title: String) {
+        if (files.isEmpty()) return toast("Пока нет вложений")
+        val grid = android.widget.GridLayout(this).apply { columnCount = 3 }
+        val tile = (resources.displayMetrics.widthPixels * .25f).toInt()
+        val dialog = AlertDialog.Builder(this).setTitle(title)
+            .setView(android.widget.ScrollView(this).apply { addView(grid) }).setNegativeButton("Закрыть",null).create()
+        val job = lifecycleScope.launch {
+            files.forEach { item ->
+                val card = android.widget.FrameLayout(this@ChatConversationActivity)
+                val label = TextView(this@ChatConversationActivity).apply {
+                    text = messagePreview(item)
+                    gravity = Gravity.CENTER
+                    maxLines = 4
+                }
+                card.addView(label,android.widget.FrameLayout.LayoutParams(-1,-1))
+                card.setOnClickListener { openAttachment(item) }
+                card.setOnLongClickListener { dialog.dismiss(); showMessageActions(card,item); true }
+                grid.addView(card,tile,tile)
+                if (item.mediaKind in listOf("image","gif") && item.mediaUri != null) {
+                    val photo = withContext(Dispatchers.IO) { loadGifDrawable(item.mediaUri,minOf(tile,220)) }
+                    if (photo != null) card.addView(android.widget.ImageView(this@ChatConversationActivity).apply {
+                        scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                        setImageDrawable(photo)
+                        contentDescription = messagePreview(item)
+                    },android.widget.FrameLayout.LayoutParams(-1,-1))
+                }
+            }
+        }
+        dialog.setOnDismissListener { job.cancel() }
+        dialog.show()
+    }
+
+    private fun advancedSearch() {
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18),0,dp(18),0) }
+        val formatter = java.text.SimpleDateFormat("dd.MM.yyyy",java.util.Locale.ROOT)
+        val day = Button(this).apply { text = "Выбрать дату" }
+        var filter = ""
+        day.setOnClickListener {
+            val c = java.util.Calendar.getInstance()
+            android.app.DatePickerDialog(this,{ _,y,m,d ->
+                c.set(y,m,d)
+                filter = formatter.format(c.time)
+                day.text = filter
+            },c.get(1),c.get(2),c.get(5)).show()
+        }
+        val type = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@ChatConversationActivity,android.R.layout.simple_spinner_dropdown_item,
+                listOf("Все сообщения","Текст","Фото","Видео","Аудио","Документы","Стикеры","Голосовые"))
+        }
+        content.addView(day)
+        content.addView(type)
+        content.addView(TextView(this).apply { text = "У старых сообщений без даты доступен поиск по типу." })
+        AlertDialog.Builder(this).setTitle("Дата и тип").setView(content)
+            .setPositiveButton("Найти") { _,_ ->
+                val found = messages.filter { m ->
+                    (filter.isEmpty() || (m.created23 > 0 && formatter.format(java.util.Date(m.created23)) == filter)) &&
+                        when(type.selectedItemPosition) {
+                            1 -> m.mediaKind == null
+                            2 -> m.mediaKind in listOf("image","gif")
+                            3 -> m.mediaKind == "video_note" || m.fileMimeType?.startsWith("video/")==true
+                            4 -> m.fileMimeType?.startsWith("audio/")==true
+                            5 -> m.mediaKind == "file" && m.fileMimeType?.startsWith("audio/")!=true && m.fileMimeType?.startsWith("video/")!=true
+                            6 -> m.mediaKind == "sticker"
+                            7 -> m.mediaKind == "voice"
+                            else -> true
+                        }
+                }
+                if (found.isEmpty()) toast("Совпадений нет")
+                else AlertDialog.Builder(this).setTitle("Найдено · ${found.size}")
+                    .setItems(found.map { it.time + " · " + messagePreview(it).take(100) }.toTypedArray()) { _,i ->
+                        val index = messages.indexOfFirst { it.id == found[i].id }
+                        if (index >= 0) messageList.getChildAt(index)?.let { conversationScroll.smoothScrollTo(0,it.top) }
+                    }.show()
+            }.setNegativeButton("Отмена",null).show()
+    }
+
     private fun showChatMenu(anchor: View) {
         android.widget.PopupMenu(this, anchor).apply {
             menu.add(if (muted) "Включить уведомления" else "Выключить уведомления").setOnMenuItemClickListener {
                 muted = !muted
                 storage.updateEntry(chatId) { put("muted", muted) }
                 toast(if (muted) "Уведомления выключены" else "Уведомления включены")
+                true
+            }
+            menu.add("Все вложения").setOnMenuItemClickListener {
+                gallery(messages.filter { it.attachment != null }.reversed(),"Вложения"); true
+            }
+            menu.add("Музыка").setOnMenuItemClickListener {
+                val tracks = audioTracks()
+                if (tracks.isEmpty()) toast("Прикрепите аудиофайл")
+                else AlertDialog.Builder(this@ChatConversationActivity).setTitle("Музыка")
+                    .setItems(tracks.map { it.first }.toTypedArray()) { _,i -> stopPlayback(); music.play(tracks,i) }.show()
+                true
+            }
+            menu.add("Корзина · ${trash.size}").setOnMenuItemClickListener { openTrash(); true }
+            val flags = getSharedPreferences("screen_flags",0)
+            val guarded = flags.getBoolean(chatId,false)
+            if (!hiddenChats().contains(chatId) && !design.getBoolean("lock22",false))
+                menu.add(if (guarded) "Разрешить скриншоты" else "Запретить скриншоты").setOnMenuItemClickListener {
+                    flags.edit().putBoolean(chatId,!guarded).apply()
+                    if (guarded) window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    true
+                }
+            menu.add("Голубиная почта · ${letters.size}").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Отложенные сообщения")
+                    .apply {
+                        if (letters.isEmpty()) setMessage("Напишите сообщение и удерживайте кнопку отправки, чтобы выбрать дату.")
+                        else setItems(letters.map { android.text.format.DateFormat.format("dd.MM HH:mm",it.optLong("at")).toString() +
+                            "  " + it.optString("body") }.toTypedArray()) { _, i ->
+                            val letter = letters.getOrNull(i) ?: return@setItems
+                            AlertDialog.Builder(this@ChatConversationActivity).setTitle("Отменить отправку?")
+                                .setPositiveButton("Отменить отправку") { _, _ ->
+                                    letters.remove(letter)
+                                    persistHistory()
+                                    planTimer()
+                                }.setNegativeButton("Назад",null).show()
+                        }
+                    }.show()
+                true
+            }
+            menu.add("Сохранить копию чата").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Экспорт ZIP")
+                    .setMessage("Архив содержит сообщения и вложения без шифрования. До 256 МБ вложений. Храните его в безопасном месте.")
+                    .setPositiveButton("Сохранить") { _, _ ->
+                        persistHistory()
+                        backup.launch("Pigeon-" + System.currentTimeMillis() + ".zip")
+                    }.setNegativeButton("Отмена",null).show()
+                true
+            }
+            if (modern) menu.add("Фото на фоне").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatConversationActivity).setItems(arrayOf("Выбрать фото","Убрать фото")) { _, i ->
+                    if (i == 0) wallpaper.launch(arrayOf("image/*"))
+                    else {
+                        appearance.edit().remove("wall:$chatId").apply()
+                        applyWall()
+                    }
+                }.show()
+                true
+            }
+            menu.add("Создать опрос").setOnMenuItemClickListener {
+                val input = EditText(this@ChatConversationActivity).apply {
+                    hint = "Вопрос и варианты с новой строки"
+                    minLines = 4
+                }
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Локальный опрос").setView(input)
+                    .setPositiveButton("Создать") { _, _ ->
+                        val lines = input.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                        if (lines.size !in 3..11 || isBlocked) toast("Нужен вопрос и 2–10 вариантов")
+                        else {
+                            messages.add(DemoMessage("Вы",lines.first(),true,currentMessageTime(),options = lines.drop(1)))
+                            persistHistory()
+                            renderMessages()
+                        }
+                    }.setNegativeButton("Отмена",null).show()
+                true
+            }
+            menu.add("Цвет моих сообщений").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Цвет сообщений")
+                    .setItems(arrayOf("Небо", "Мандарин", "Мята", "Лаванда")) { _, i ->
+                        appearance.edit().putInt(chatId, i).apply()
+                        renderMessages(conversationScroll.scrollY)
+                    }.show()
+                true
+            }
+            menu.add("Плеер · ${notePlayer.speed}×").setOnMenuItemClickListener {
+                val auto = appearance.getBoolean("autoplay", true)
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Воспроизведение")
+                    .setItems(arrayOf("Пуск / пауза", "Изменить скорость · ${notePlayer.speed}×",
+                        if (auto) "Отключить автопереход" else "Включить автопереход", "Остановить")) { _, i ->
+                        when(i) {
+                            0 -> notePlayer.toggleActive()
+                            1 -> { notePlayer.cycleSpeed(); toast("Скорость ${notePlayer.speed}×") }
+                            2 -> appearance.edit().putBoolean("autoplay", !auto).apply()
+                            3 -> stopPlayback()
+                        }
+                    }.show()
+                true
+            }
+            menu.add("Переслать несколько").setOnMenuItemClickListener {
+                val items = messages.filter { it.mediaKind == null }
+                val chosen = BooleanArray(items.size)
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Выберите сообщения")
+                    .setMultiChoiceItems(items.map { it.body.take(80) }.toTypedArray(), chosen) { _, i, value -> chosen[i] = value }
+                    .setPositiveButton("Поделиться") { _, _ ->
+                        val body = items.filterIndexed { i, _ -> chosen[i] }.joinToString("\n") { "${it.sender}: ${it.body}" }
+                        if (body.isNotBlank() && body.length < 100000) startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Переслать"))
+                        else toast("Выберите от 1 до 99 999 символов")
+                    }.setNegativeButton("Отмена", null).show()
+                true
+            }
+            menu.add("По дате и типу").setOnMenuItemClickListener {
+                advancedSearch()
+                true
+            }
+            menu.add("Закрепить заметку").setOnMenuItemClickListener {
+                val note = EditText(this@ChatConversationActivity).apply { hint = "Текст заметки" }
+                AlertDialog.Builder(this@ChatConversationActivity).setTitle("Личная заметка").setView(note)
+                    .setPositiveButton("Закрепить") { _,_ ->
+                        if (note.text.isNotBlank()) {
+                            val item = DemoMessage("Заметка",note.text.toString(),true,currentMessageTime())
+                            messages.add(item)
+                            pinnedMessages.add(item)
+                            currentPinnedIndex = pinnedMessages.lastIndex
+                            persistHistory()
+                            renderMessages()
+                        }
+                    }.setNegativeButton("Отмена",null).show()
                 true
             }
             menu.add("Поиск").setOnMenuItemClickListener {
@@ -1265,7 +1821,9 @@ class ChatConversationActivity : AppCompatActivity() {
                     .setMessage("Очистить локальную историю этого диалога?")
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Очистить") { _, _ ->
-                        messages.mapNotNullTo(discardAttachments) { it.attachment }
+                        (messages + trash).mapNotNullTo(discardAttachments) { it.attachment }
+                        trash.clear()
+                        letters.clear()
                         messages.clear()
                         pinnedMessages.clear()
                         clearReplyPreview()
@@ -1679,7 +2237,7 @@ class ChatConversationActivity : AppCompatActivity() {
         "file" -> message.fileName ?: "Файл"
         "voice" -> "Голосовое сообщение · " + formatDuration(message.durationSeconds ?: 1f)
         "video_note" -> "Видеокружок · " + formatDuration(message.durationSeconds ?: 1f)
-        else -> message.body.replace(Regex("\\[\\[emoji:[^]]+]]"), "◉")
+        else -> if (message.style == 3) "Спойлер" else message.body.replace(Regex("\\[\\[emoji:[^]]+]]"), "◉")
     }
 
     private fun configureRecordingControls() {
@@ -1984,9 +2542,11 @@ class ChatConversationActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun recordedMessage(note: CapturedNote, uri: Uri?, attachment: String? = null) =
+    private fun recordedMessage(note: CapturedNote, uri: Uri?, attachment: String? = null, size: Long = note.file.length()) =
         DemoMessage("Вы", "", true, currentMessageTime(), replyTo = replyingToMessage,
             mediaKind = if (note.video) "video_note" else "voice", durationSeconds = note.durationMs / 1000f,
+            peaks = if (note.video) "" else recordingWave.snapshot(),
+            fileSizeLabel = android.text.format.Formatter.formatShortFileSize(this, size),
             mediaUri = uri, fileMimeType = note.mime, fileName = note.displayName, attachment = attachment)
 
     private fun sendRecordedNote(note: CapturedNote) {
@@ -1996,7 +2556,7 @@ class ChatConversationActivity : AppCompatActivity() {
         }
         try {
             val file = storage.saveRecording(chatId, note)
-            messages.add(recordedMessage(note, storage.attachmentUri(chatId, file.key, file.name), file.key))
+            messages.add(recordedMessage(note, storage.attachmentUri(chatId, file.key, file.name), file.key, file.size))
             clearReplyPreview()
             persistHistory()
             renderMessages()
@@ -2038,12 +2598,17 @@ class ChatConversationActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.on_accent))
             setBackgroundResource(R.drawable.bg_circle_accent)
         }
-        row.addView(play, LinearLayout.LayoutParams(dp(44), dp(44)))
+        play.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xff479ee6.toInt())
+        }
+        play.setTextColor(android.graphics.Color.WHITE)
+        row.addView(play, LinearLayout.LayoutParams(dp(48), dp(48)))
         val timeline = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), 0, 0, 0)
         }
-        val seek = SeekBar(this).apply {
+        val seek = VoiceTimeline(this, message.peaks).apply {
             max = (duration * 1000f).toInt()
             contentDescription = "Позиция воспроизведения"
         }
@@ -2060,12 +2625,24 @@ class ChatConversationActivity : AppCompatActivity() {
             play.text = if (playing) "Ⅱ" else "▶"
             play.contentDescription = if (playing) "Пауза" else "Воспроизвести сообщение"
             time.text = if (elapsed > 0) "${formatDuration(elapsed)} / ${formatDuration(duration)}"
-                else formatDuration(duration) + if (uri == null) " · Демо" else ""
+                else formatDuration(duration) + when {
+                    uri == null -> " · Демо"
+                    message.fileSizeLabel == "Файл" -> ""
+                    else -> " · " + message.fileSizeLabel
+                }
             seek.progress = (elapsed * 1000f).toInt()
         }
         val seekTo: (Float) -> Unit
         if (uri != null) {
             val controls = notePlayer.Controls(uri, null, draw)
+            if (!preview) {
+                voices[message.id] = controls
+                controls.completed = {
+                    val index = messages.indexOfFirst { it.id == message.id }
+                    if (index >= 0 && appearance.getBoolean("autoplay", true))
+                        messages.getOrNull(index + 1)?.let { voices[it.id]?.toggle() }
+                }
+            }
             play.setOnClickListener {
                 playback?.stop()
                 playback = null
@@ -2078,13 +2655,7 @@ class ChatConversationActivity : AppCompatActivity() {
             seekTo = demo::seek
         }
         if (!preview) play.setOnLongClickListener { showMessageActions(play, message); true }
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) seekTo(progress / 1000f)
-            }
-            override fun onStartTrackingTouch(view: SeekBar) = Unit
-            override fun onStopTrackingTouch(view: SeekBar) = Unit
-        })
+        seek.onSeek(seekTo)
         return row
     }
 
@@ -2280,11 +2851,21 @@ class ChatConversationActivity : AppCompatActivity() {
         val mediaUri: Uri? = null,
         val stickerEmoji: String? = null,
         val fileName: String? = null,
+        val peaks: String = "",
         val fileSizeLabel: String = "Файл",
         val fileMimeType: String? = null,
         val durationSeconds: Float? = null,
         val id: String = UUID.randomUUID().toString(),
-        val attachment: String? = null
+        val attachment: String? = null,
+        val revisions: MutableList<String> = mutableListOf(),
+        val expires: Long = 0,
+        val silent: Boolean = false,
+        val style: Int = 0,
+        val options: List<String> = emptyList(),
+        var vote: Int = -1,
+        var deletedIndex: Int = -1,
+        val album: String? = null,
+        val created23: Long = System.currentTimeMillis()
     )
 
     companion object {
@@ -2296,4 +2877,3 @@ class ChatConversationActivity : AppCompatActivity() {
         const val EXTRA_AVATAR = "chat_avatar"
     }
 }
-

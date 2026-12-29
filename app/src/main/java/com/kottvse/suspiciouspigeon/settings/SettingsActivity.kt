@@ -17,7 +17,7 @@ import com.kottvse.suspiciouspigeon.profille.profilePrefs
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var vpnStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {

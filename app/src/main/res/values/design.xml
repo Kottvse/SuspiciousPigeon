@@ -1,0 +1,8 @@
+<resources>
+    <string name="new_design">Новый дизайн</string>
+    <string name="new_design_hint">Градиенты, полупрозрачные карточки и плавающая панель. Выключите для классического оформления.</string>
+    <string name="amoled">AMOLED · чёрный фон в ночной теме</string>
+    <string name="palette21">Оттенок фона</string>
+    <string name="bubbles21">Форма сообщений</string>
+    <string name="opacity21">Плотность фона сообщений</string>
+</resources>

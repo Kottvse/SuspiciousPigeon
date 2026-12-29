@@ -35,7 +35,7 @@ import com.kottvse.suspiciouspigeon.ui.showProfileContent
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
 // Профиль показывает основную статистику и публикации пользователя.
-class ProfileActivity : AppCompatActivity() {
+class ProfileActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var contentList: LinearLayout
     private var ownName = "Александр Воронов"
     private var ownTag = "@voronov"
@@ -74,6 +74,53 @@ class ProfileActivity : AppCompatActivity() {
     private val achievementItems = achievements.map { it.title }
     private val visibleBadges = badgeItems.toMutableSet()
     private val visibleAchievements = achievementItems.toMutableSet()
+
+    private val extras by lazy { getSharedPreferences("profile_extras",0) }
+    private val chooseTrack = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            extras.edit().putString("track",uri.toString()).apply()
+            Toast.makeText(this,"Аудио добавлено",Toast.LENGTH_SHORT).show()
+        }.onFailure { Toast.makeText(this,"Файл недоступен",Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun profileActions(tag: String) {
+        val actions = mutableListOf("QR-код профиля")
+        if (isOwnProfile) actions.addAll(listOf("История на 24 часа","Выбрать аудио","Воспроизвести аудио","Убрать аудио"))
+        AlertDialog.Builder(this).setTitle(tag).setItems(actions.toTypedArray()) { _, i ->
+            when (i) {
+                0 -> {
+                    val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(tag.take(250),
+                        com.google.zxing.BarcodeFormat.QR_CODE, 600,600,
+                        mapOf(com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8"))
+                    val bitmap = android.graphics.Bitmap.createBitmap(600,600,android.graphics.Bitmap.Config.ARGB_8888)
+                    val pixels = IntArray(360000) { if (matrix[it % 600,it / 600]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+                    bitmap.setPixels(pixels,0,600,0,0,600,600)
+                    AlertDialog.Builder(this).setTitle(tag).setView(ImageView(this).apply {
+                        setImageBitmap(bitmap)
+                        adjustViewBounds = true
+                    }).show()
+                }
+                1 -> {
+                    val input = EditText(this).apply {
+                        hint = "Что нового?"
+                        if (extras.getLong("until",0) > System.currentTimeMillis()) setText(extras.getString("story",""))
+                    }
+                    AlertDialog.Builder(this).setTitle("Моя история · на этом устройстве").setView(input)
+                        .setPositiveButton("Сохранить") { _, _ ->
+                            extras.edit().putString("story",input.text.toString()).putLong("until",System.currentTimeMillis()+86400000L).apply()
+                            recreate()
+                        }.setNegativeButton("Отмена",null).show()
+                }
+                2 -> chooseTrack.launch(arrayOf("audio/*"))
+                3 -> runCatching {
+                    val uri = android.net.Uri.parse(requireNotNull(extras.getString("track",null)))
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }.onFailure { Toast.makeText(this,"Выберите доступный аудиофайл",Toast.LENGTH_SHORT).show() }
+                4 -> extras.edit().remove("track").apply()
+            }
+        }.show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,9 +201,39 @@ class ProfileActivity : AppCompatActivity() {
         )
         val shownName = if (isOwn) ownName else targetName.orEmpty()
         displayedProfileName = shownName
-        findViewById<TextView>(R.id.profileName).text = shownName
+        val display = findViewById<TextView>(R.id.profileName)
+        val statusStore = getSharedPreferences("emoji_status", MODE_PRIVATE)
+        if (statusStore.getLong("until",Long.MAX_VALUE) <= System.currentTimeMillis())
+            statusStore.edit().remove("status").remove("until").apply()
+        display.text = if (isOwn) (shownName + " " + statusStore.getString("status", "")).trim() else shownName
+        if (isOwn) {
+            display.setOnClickListener {
+                val choices = arrayOf("🕊️", "💻", "🎧", "🌙", "🔥", "☕", "🌴", "Убрать статус")
+                AlertDialog.Builder(this).setTitle("Эмодзи-статус")
+                    .setItems(choices) { _, i ->
+                        val emoji = if (i == choices.lastIndex) "" else choices[i]
+                        statusStore.edit().putString("status", emoji).remove("until").apply()
+                        if (emoji.isNotEmpty()) AlertDialog.Builder(this).setTitle("Срок статуса")
+                            .setItems(arrayOf("1 час","8 часов","Сутки","Бессрочно")) { _, choice ->
+                                if (choice < 3) statusStore.edit().putLong("until",System.currentTimeMillis() +
+                                    longArrayOf(1,8,24)[choice] * 3600000L).apply()
+                            }.show()
+                        display.text = "$shownName $emoji".trim()
+                        display.animate().scaleX(1.05f).scaleY(1.05f).setDuration(110).withEndAction {
+                            display.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
+                        }.start()
+                    }.show()
+            }
+            findViewById<View>(R.id.profileToolbarTitle).setOnLongClickListener {
+                android.widget.Toast.makeText(this, "🕊️ Голубь на связи · 2.1", android.widget.Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
         findViewById<TextView>(R.id.profileTag).text =
             if (isOwn) ownTag else intent.getStringExtra(EXTRA_PROFILE_TAG) ?: "@user"
+        findViewById<TextView>(R.id.profileTag).setOnClickListener {
+            profileActions((it as TextView).text.toString().ifBlank { "@user" })
+        }
         findViewById<TextView>(resourceId("profileAccountId")).text =
             "#" + (intent.getStringExtra(EXTRA_PROFILE_ID) ?: if (isOwn) "1826017357" else "2050385976")
         val avatar = findViewById<TextView>(R.id.profileAvatar)
@@ -168,7 +245,9 @@ class ProfileActivity : AppCompatActivity() {
             avatar.text = intent.getStringExtra(EXTRA_PROFILE_AVATAR) ?: shownName.take(1)
         }
         findViewById<TextView>(R.id.profileAbout).text =
-            if (isOwn) ownAbout else "Профиль пользователя"
+            if (isOwn && extras.getLong("until",0) > System.currentTimeMillis() && !extras.getString("story","").isNullOrBlank())
+                ownAbout + "\n◷  " + extras.getString("story","")
+            else if (isOwn) ownAbout else "Профиль пользователя"
         findViewById<View>(resourceId("profilePersonalChannel")).visibility =
             if (isOwn) View.VISIBLE else View.GONE
         findViewById<View>(resourceId("profileBadgesEdit")).visibility = if (isOwn) View.VISIBLE else View.GONE

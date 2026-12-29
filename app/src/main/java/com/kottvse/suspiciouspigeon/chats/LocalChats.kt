@@ -71,7 +71,8 @@ internal class LocalChats(context: Context) {
                 if (it.moveToFirst()) it.getString(0) else null
             }
         }.getOrNull()?.take(240)?.takeIf(String::isNotBlank) ?: "Вложение"
-        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        val edited = uri.scheme == "file" && File(requireNotNull(uri.path)).parentFile == File(app.cacheDir,"edited")
+        val mime = if (edited) "image/jpeg" else resolver.getType(uri) ?: "application/octet-stream"
         val attachmentDirectory = mediaDirectory(id)
         attachmentDirectory.mkdirs()
         val file = File.createTempFile("attachment_", ".data", attachmentDirectory)
@@ -91,7 +92,7 @@ internal class LocalChats(context: Context) {
                     size
                 }
             }
-            return Attachment(file.name, name, mime, size)
+            return Attachment(file.name, if (edited) "Фото.jpg" else name, mime, size)
         } catch (error: Exception) {
             file.delete()
             throw error
@@ -119,12 +120,87 @@ internal class LocalChats(context: Context) {
         mediaFile(id, key)?.delete()
     }
 
+    fun exportChat(id: String, uri: Uri) {
+        val state = requireNotNull(load(id))
+        val data = state.toString().toByteArray()
+        require(data.size <= 8 * 1024 * 1024)
+        val files = state.getJSONArray("messages").objects().mapNotNull { it.optionalString("attachment") }
+            .distinct().map { requireNotNull(mediaFile(id,it)) }
+        require(files.sumOf { it.length() } <= 256L * 1024 * 1024 && files.size <= 2000)
+        java.util.zip.ZipOutputStream(requireNotNull(app.contentResolver.openOutputStream(uri,"wt")).buffered()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("history.json"))
+            zip.write(data)
+            zip.closeEntry()
+            files.forEach { file ->
+                zip.putNextEntry(java.util.zip.ZipEntry(file.name))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    fun importChat(uri: Uri): String {
+        val id = newId()
+        try {
+            java.util.zip.ZipInputStream(requireNotNull(app.contentResolver.openInputStream(uri)).buffered()).use { zip ->
+                require(zip.nextEntry?.name == "history.json")
+                val buffer = ByteArray(16384)
+                fun copy(out: java.io.OutputStream, limit: Long): Long {
+                    var total = 0L
+                    while (true) {
+                        val n = zip.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= limit)
+                        out.write(buffer,0,n)
+                    }
+                    return total
+                }
+                val bytes = java.io.ByteArrayOutputStream()
+                copy(bytes, 8388608)
+                val state = JSONObject(bytes.toString("UTF-8"))
+                val rows = state.getJSONArray("messages").objects()
+                require(rows.size <= 10000 && rows.size == state.getJSONArray("messages").length())
+                val ids = mutableSetOf<String>()
+                rows.forEach {
+                    require(ids.add(it.getString("id")))
+                    require((it.optJSONArray("options")?.length() ?: 0) <= 10)
+                    if (it.has("duration")) require(it.getDouble("duration") in 0.001..86400.0)
+                }
+                val pending = rows.mapNotNull { it.optionalString("attachment") }.toMutableSet()
+                require(pending.size <= 2000)
+                mediaDirectory(id).mkdirs()
+                var left = 256L * 1024 * 1024
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    require(pending.remove(entry.name))
+                    val target = requireNotNull(mediaFile(id,entry.name))
+                    target.outputStream().use { left -= copy(it, minOf(MAX_ATTACHMENT_SIZE,left)) }
+                }
+                require(pending.isEmpty())
+                save(id,state)
+                updateEntry(id) {
+                    put("title","Восстановлено · " + android.text.format.DateFormat.format("dd.MM HH:mm",System.currentTimeMillis()))
+                    put("type","Личные")
+                    put("avatar","↺")
+                    put("lastActivity",System.currentTimeMillis())
+                }
+            }
+            return id
+        } catch (e: Exception) {
+            directory(id).deleteRecursively()
+            mediaDirectory(id).deleteRecursively()
+            preferences.edit().remove(id).apply()
+            throw e
+        }
+    }
+
     fun match(id: String, query: String): Boolean {
         val state = runCatching { load(id) }.getOrNull() ?: return false
         val messages = state.optJSONArray("messages") ?: state.optJSONArray("posts")
         return messages.objects().any { row ->
-            row.optString("body").contains(query, ignoreCase = true) ||
-                row.optString("fileName").contains(query, ignoreCase = true)
+            row.optInt("deletedIndex",-1) < 0 && (row.optString("body").contains(query, ignoreCase = true) ||
+                row.optString("fileName").contains(query, ignoreCase = true))
         }
     }
 

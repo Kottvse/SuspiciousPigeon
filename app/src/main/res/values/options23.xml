@@ -1,0 +1,5 @@
+<resources>
+    <string name="swipe23">Свайп вправо</string>
+    <string name="tap23">Двойное касание</string>
+    <string name="blur23">Размывать фон меню</string>
+</resources>

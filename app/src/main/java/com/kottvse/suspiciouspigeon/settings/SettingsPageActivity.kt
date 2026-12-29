@@ -36,7 +36,7 @@ import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.showProfileContent
 import kotlin.math.roundToInt
 
-abstract class SettingsPageActivity(@param:StringRes private val heading: Int) : AppCompatActivity() {
+abstract class SettingsPageActivity(@param:StringRes private val heading: Int) : com.kottvse.suspiciouspigeon.PigeonActivity() {
     protected lateinit var body: LinearLayout
     protected lateinit var primary: Button
 

@@ -9,6 +9,7 @@ import androidx.core.os.LocaleListCompat
 class SuspiciousPigeonApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(Design())
         applySavedTheme(this)
         applySavedLanguage(this)
     }

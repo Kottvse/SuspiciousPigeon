@@ -24,7 +24,7 @@ import com.kottvse.suspiciouspigeon.settings.blockedUsers
 import com.kottvse.suspiciouspigeon.settings.confirmBlockChange
 
 // Профиль собеседника открывается из верхней части личного диалога.
-class PrivateChatProfileActivity : AppCompatActivity() {
+class PrivateChatProfileActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     companion object {
         const val EXTRA_TITLE = "private_profile_title"
         const val EXTRA_AVATAR = "private_profile_avatar"

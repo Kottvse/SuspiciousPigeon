@@ -136,12 +136,33 @@
             app:iconGravity="textStart"
             app:backgroundTint="@color/block" />
     </LinearLayout>
+    <LinearLayout
+        android:id="@+id/audioStrip"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:background="@color/surface_secondary"
+        android:gravity="center_vertical"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/conversationPinnedBar">
+        <TextView android:id="@+id/audioTitle" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical"
+            android:paddingStart="16dp" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/text_primary" />
+        <TextView android:id="@+id/audioSpeed" android:layout_width="60dp"
+            android:layout_height="match_parent" android:gravity="center"
+            android:textColor="@color/navigation_active" android:contentDescription="Скорость воспроизведения" />
+        <TextView android:id="@+id/audioClose" android:layout_width="48dp"
+            android:layout_height="match_parent" android:gravity="center" android:text="✕"
+            android:textColor="@color/text_primary" android:contentDescription="Остановить" />
+    </LinearLayout>
     <androidx.core.widget.NestedScrollView
         android:id="@+id/conversationScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:fillViewport="true"
-        app:layout_constraintTop_toBottomOf="@id/conversationPinnedBar"
+        app:layout_constraintTop_toBottomOf="@id/audioStrip"
         app:layout_constraintBottom_toTopOf="@id/messageComposer"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">

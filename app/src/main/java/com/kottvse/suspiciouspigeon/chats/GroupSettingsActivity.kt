@@ -34,7 +34,7 @@ import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.showProfileContent
 
 // Экран информации и локального управления беседой для кликабельного прототипа.
-class GroupSettingsActivity : AppCompatActivity() {
+class GroupSettingsActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     companion object {
         const val EXTRA_TITLE = "group_title"
         const val EXTRA_AVATAR = "group_avatar"

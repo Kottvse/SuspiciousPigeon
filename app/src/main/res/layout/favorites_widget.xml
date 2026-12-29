@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:background="#FF172237" android:padding="12dp">
+    <TextView android:id="@+id/favTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF97BFFF" android:text="★  Избранное" android:textStyle="bold"/>
+    <TextView android:id="@+id/fav1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:gravity="center_vertical"/>
+    <TextView android:id="@+id/fav2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:gravity="center_vertical"/>
+    <TextView android:id="@+id/fav3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" android:gravity="center_vertical"/>
+</LinearLayout>

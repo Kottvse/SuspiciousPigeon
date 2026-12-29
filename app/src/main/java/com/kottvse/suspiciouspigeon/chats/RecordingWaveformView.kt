@@ -13,6 +13,9 @@ import kotlin.math.pow
 /** Новая амплитуда появляется справа, а предыдущие столбики плавно смещаются влево. */
 class RecordingWaveformView(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private val history = FloatArray(100)
+    private val samples = StringBuilder()
+    fun snapshot() = samples.toString()
+
     private var newest = 0
     private var recentAmplitude = 0f
     private var sampledAt = 0L
@@ -25,6 +28,7 @@ class RecordingWaveformView(context: Context, attrs: AttributeSet? = null) : Vie
     }
 
     fun reset(animate: Boolean) {
+        samples.clear()
         history.fill(0f)
         newest = 0
         recentAmplitude = 0f
@@ -39,6 +43,7 @@ class RecordingWaveformView(context: Context, attrs: AttributeSet? = null) : Vie
             else recentAmplitude * 0.6f + value * 0.4f
         newest = (newest + 1) % history.size
         history[newest] = recentAmplitude
+        samples.append((recentAmplitude * 15).toInt().digitToChar(16))
         sampledAt = SystemClock.uptimeMillis()
         invalidate()
     }

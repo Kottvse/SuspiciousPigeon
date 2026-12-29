@@ -46,7 +46,7 @@ import com.kottvse.suspiciouspigeon.comments.InlineCommentsView
 import com.kottvse.suspiciouspigeon.comments.PostComment
 
 // Отдельный экран подписки на канал и просмотра его публикаций.
-class ChannelActivity : AppCompatActivity() {
+class ChannelActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var postList: LinearLayout
     private lateinit var channelScroll: NestedScrollView
     private lateinit var pinnedLabel: TextView
@@ -383,14 +383,14 @@ class ChannelActivity : AppCompatActivity() {
             recordingDialog = null
             dialog.dismiss()
             if (captured == null) toast(getString(R.string.recording_failed))
-            else previewChannelNote(title, captured)
+            else previewChannelNote(title, captured, waveform?.snapshot().orEmpty())
         })
     }
 
-    private fun previewChannelNote(title: String, note: CapturedNote) {
+    private fun previewChannelNote(title: String, note: CapturedNote, peaks: String) {
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
         val post = ChannelPost(channelTitle, title, time, 0, 0, false, false,
-            fileMime = note.mime, noteDurationMs = note.durationMs, videoNote = note.video)
+            fileMime = note.mime, noteDurationMs = note.durationMs, videoNote = note.video, peaks = peaks)
         recordingDialog = AlertDialog.Builder(this).setTitle("Предпросмотр")
             .setView(channelNoteView(post, Uri.fromFile(note.file)))
             .setNegativeButton("Удалить", null)
@@ -436,10 +436,12 @@ class ChannelActivity : AppCompatActivity() {
                 addView(button, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(150), dp(150)))
         } else row.addView(button, LinearLayout.LayoutParams(size, size))
-        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        val progress = (if (post.videoNote) ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            else VoiceTimeline(this, post.peaks)).apply {
+            isEnabled = uri != null
             max = durationMs.toInt()
         }
-        row.addView(progress, LinearLayout.LayoutParams(dp(160), dp(12)))
+        row.addView(progress, LinearLayout.LayoutParams(dp(190), dp(if (post.videoNote) 12 else 42)))
         val label = TextView(this).apply {
             text = (if (uri == null) "Демо · " else "") + formatNoteTime(durationMs)
             setTextColor(getColor(R.color.text_secondary))
@@ -456,6 +458,7 @@ class ChannelActivity : AppCompatActivity() {
                     else formatNoteTime(position) + " / " + formatNoteTime(durationMs)
                 if (texture != null) button.alpha = if (playing) 0.45f else 1f
             }
+            (progress as? VoiceTimeline)?.onSeek(controls::seek)
             button.setOnClickListener {
                 notePlayback?.cancel()
                 controls.toggle()
@@ -611,7 +614,7 @@ class ChannelActivity : AppCompatActivity() {
                 row.optBoolean("edited"), attachment = row.optionalString("attachment"),
                 fileMime = row.optionalString("mime"),
                 noteDurationMs = row.optLong("noteDurationMs").takeIf { it > 0 },
-                videoNote = row.optBoolean("videoNote"), commentItems = row.optJSONArray("thread").objects().map { comment ->
+                peaks = row.optString("peaks"), videoNote = row.optBoolean("videoNote"), commentItems = row.optJSONArray("thread").objects().map { comment ->
                     PostComment(id = comment.getString("id"), author = comment.optString("author"),
                         body = comment.optString("body"), time = comment.optString("time"),
                         isMine = comment.optBoolean("mine"), replyToAuthor = comment.optionalString("replyAuthor"),
@@ -631,7 +634,7 @@ class ChannelActivity : AppCompatActivity() {
                     .put("views", post.views).put("comments", post.comments).put("pinned", post.pinned)
                     .put("saved", post.saved).put("likes", post.likes).put("liked", post.liked)
                     .put("edited", post.edited).put("attachment", post.attachment).put("mime", post.fileMime)
-                    .put("noteDurationMs", post.noteDurationMs).put("videoNote", post.videoNote)
+                    .put("noteDurationMs", post.noteDurationMs).put("videoNote", post.videoNote).put("peaks", post.peaks)
                     .put("thread", JSONArray(post.commentItems.map { comment ->
                         JSONObject().put("id", comment.id).put("author", comment.author)
                             .put("body", comment.body).put("time", comment.time).put("mine", comment.isMine)
@@ -655,6 +658,12 @@ class ChannelActivity : AppCompatActivity() {
             toast("Не удалось сохранить историю канала")
             return false
         }
+    }
+
+    private val gate = ChatGate(this)
+    override fun onStart() {
+        super.onStart()
+        gate.check(channelId)
     }
 
     override fun onStop() {
@@ -1000,7 +1009,8 @@ class ChannelActivity : AppCompatActivity() {
         val attachment: String? = null,
         val fileMime: String? = null,
         val noteDurationMs: Long? = null,
-        val videoNote: Boolean = false
+        val videoNote: Boolean = false,
+        val peaks: String = ""
     )
 
     companion object {
@@ -1009,10 +1019,3 @@ class ChannelActivity : AppCompatActivity() {
         const val EXTRA_OWNED = "channel_owned"
     }
 }
-
-
-
-
-
-
-

@@ -1,6 +1,13 @@
 package com.kottvse.suspiciouspigeon.chats
 
 import android.content.Intent
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.kottvse.suspiciouspigeon.modern
+import com.kottvse.suspiciouspigeon.design
+import com.kottvse.suspiciouspigeon.glass
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -35,7 +42,7 @@ internal val demoContacts = listOf(
 )
 
 // Экран обзора существующих и демонстрационных чатов.
-class ChatsActivity : AppCompatActivity() {
+class ChatsActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var chatsList: LinearLayout
     private lateinit var searchInput: EditText
     private val storage by lazy { LocalChats(this) }
@@ -93,6 +100,9 @@ class ChatsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshChats()
+        val key = intent.getStringExtra("favorite_id")
+        intent.removeExtra("favorite_id")
+        if (key != null) chats.find { it.id == key && it.favorite }?.let { openChat(it) }
     }
 
     private fun refreshChats() {
@@ -106,6 +116,7 @@ class ChatsActivity : AppCompatActivity() {
         }
         chats.addAll(0, records.values.filterNot { it.optBoolean("removed") }
             .map { chatFromRecord(it, null) })
+        chats.removeAll { hiddenChats().contains(it.id) }
         chats.sortByDescending { it.lastActivity }
         renderChats()
     }
@@ -166,8 +177,157 @@ class ChatsActivity : AppCompatActivity() {
     }
 
     // Верхнее меню содержит избранное и создание чатов.
+    private fun checkRelease() {
+        toast("Проверяю GitHub Releases…")
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        Thread {
+            val result = runCatching {
+                val c = java.net.URL("https://api.github.com/repos/Kottvse/SuspiciousPigeon/releases/latest")
+                    .openConnection() as java.net.HttpURLConnection
+                try {
+                    c.connectTimeout = 7000
+                    c.readTimeout = 7000
+                    if (c.responseCode == 404) "Нет доступных публичных релизов"
+                    else {
+                        val tag = org.json.JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getString("tag_name")
+                        "Установлена версия $version\nПоследний релиз GitHub — $tag"
+                    }
+                } finally { c.disconnect() }
+            }.getOrDefault("Не удалось проверить обновления")
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) AlertDialog.Builder(this).setTitle("SuspiciousPigeon")
+                    .setMessage(result).setNegativeButton("Закрыть", null)
+                    .setPositiveButton("Релизы") { _, _ ->
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                            "https://github.com/Kottvse/SuspiciousPigeon/releases"))) }.onFailure { toast("Нет браузера") }
+                    }.show()
+            }
+        }.start()
+    }
+
+    private val restore = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { storage.importChat(uri) } }
+            if (result.isSuccess) {
+                refreshChats()
+                toast("Копия добавлена отдельным чатом")
+            } else toast("Не удалось прочитать архив")
+        }
+    }
+    private val flock by lazy { getSharedPreferences("flocks",0) }
+    private fun showFlocks() {
+        val folders = chats.mapNotNull { flock.getString(it.id,null) }.distinct().sorted()
+        AlertDialog.Builder(this).setTitle("Стая · папки")
+            .setItems((folders + "＋ Создать папку").toTypedArray()) { _, i ->
+                if (i == folders.size) {
+                    val input = EditText(this).apply { hint = "Например, 🎮 Друзья" }
+                    AlertDialog.Builder(this).setTitle("Название и значок").setView(input)
+                        .setPositiveButton("Выбрать чаты") { _, _ ->
+                            val name = input.text.toString().trim().take(60)
+                            if (name.isNotBlank()) editFlock(name)
+                        }.show()
+                } else {
+                    val members = chats.filter { flock.getString(it.id,null) == folders[i] }
+                    AlertDialog.Builder(this).setTitle(folders[i])
+                        .setItems(members.map { it.title }.toTypedArray()) { _, j -> openChat(members[j]) }
+                        .setPositiveButton("Изменить") { _, _ -> editFlock(folders[i]) }.show()
+                }
+            }.show()
+    }
+
+    private fun editFlock(name: String) {
+        val items = chats.toList()
+        val checked = BooleanArray(items.size) { flock.getString(items[it].id,null) == name }
+        AlertDialog.Builder(this).setTitle("Одна папка на чат")
+            .setMultiChoiceItems(items.map { it.title }.toTypedArray(),checked) { _, i, v -> checked[i] = v }
+            .setPositiveButton("Сохранить") { _, _ ->
+                val change = flock.edit()
+                items.forEachIndexed { i, chat ->
+                    if (checked[i]) change.putString(chat.id,name)
+                    else if (flock.getString(chat.id,null) == name) change.remove(chat.id)
+                }
+                change.apply()
+            }.show()
+    }
+
+    private fun companion() {
+        val count = getSharedPreferences("feathers",0).getInt("count",0)
+        val bird = TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 58f
+            text = "🕊️"
+            contentDescription = "Погладить голубя"
+            setOnClickListener {
+                text = listOf("🕊️💕","🕊️✨","🕊️🌾","🕊️💤").random()
+                animate().rotation(-12f).translationY(-dp(12).toFloat()).setDuration(150).withEndAction {
+                    animate().rotation(0f).translationY(0f).setDuration(150).start()
+                }.start()
+            }
+        }
+        val rank = when { count >= 100 -> "🏆 Почтмейстер"; count >= 25 -> "🥇 Вестник"; count >= 5 -> "🥈 Курьер"; else -> "🐣 Птенец" }
+        AlertDialog.Builder(this).setTitle(rank).setView(bird)
+            .setMessage("Перья · $count\nЗа каждое текстовое сообщение даётся одно перо. Новые значки открываются за 5, 25 и 100 перьев.")
+            .setPositiveButton("Закрыть",null).show()
+    }
+
     private fun showHeaderMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
+            menu.add("Гнездо · заметки и файлы").setOnMenuItemClickListener {
+                val id = "personal-nest"
+                if (hiddenChats().contains(id)) toast("Гнездо в скрытых чатах")
+                else openChat(chats.find { it.id == id } ?: ChatPreview("Гнездо","Личные","","","🪺",0,
+                    id = id,emptyChat = true, favorite = true))
+                true
+            }
+            menu.add("Стая · папки").setOnMenuItemClickListener { showFlocks(); true }
+            menu.add("Голубь и перья").setOnMenuItemClickListener { companion(); true }
+            menu.add("Связь с ПК · аккаунты и звонки").setOnMenuItemClickListener {
+                addressDialog(true)
+                true
+            }
+            menu.add("Браузер").setOnMenuItemClickListener {
+                addressDialog(false)
+                true
+            }
+            menu.add("Онлайн-комната").setOnMenuItemClickListener {
+                startActivity(Intent(this@ChatsActivity, RoomActivity::class.java))
+                true
+            }
+            menu.add("Скрытые чаты").setOnMenuItemClickListener {
+                verifyOwner {
+                    val hidden = hiddenChats().all.keys.mapNotNull { id ->
+                        val sample = samples.find { it.id == id }
+                        storage.entry(id)?.let { chatFromRecord(it, sample) } ?: sample
+                    }
+                    if (hidden.isEmpty()) toast("Удерживайте чат, чтобы скрыть его")
+                    else AlertDialog.Builder(this@ChatsActivity).setTitle("Скрытые чаты")
+                        .setItems(hidden.map { it.title }.toTypedArray()) { _, i ->
+                            val item = hidden[i]
+                            AlertDialog.Builder(this@ChatsActivity).setTitle(item.title)
+                                .setPositiveButton("Открыть") { _, _ -> openChat(item) }
+                                .setNeutralButton("Вернуть в список") { _, _ ->
+                                    hiddenChats().edit().remove(item.id).apply()
+                                    refreshChats()
+                                }.show()
+                        }.show().window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                true
+            }
+            menu.add("Восстановить чат из ZIP").setOnMenuItemClickListener {
+                AlertDialog.Builder(this@ChatsActivity).setTitle("Восстановление")
+                    .setMessage("Используйте только свои архивы. Копия появится в общем списке отдельным чатом.")
+                    .setPositiveButton("Выбрать ZIP") { _, _ -> restore.launch(arrayOf("application/zip","application/x-zip-compressed")) }
+                    .setNegativeButton("Отмена",null).show()
+                true
+            }
+            menu.add("Центр обновлений").setOnMenuItemClickListener {
+                val version = packageManager.getPackageInfo(packageName,0).versionName
+                AlertDialog.Builder(this@ChatsActivity).setTitle("SuspiciousPigeon · $version")
+                    .setMessage("2.3   Связь с ПК\nСетевые аккаунты, звонки, общие видео, жесты и настройка навигации.\n\n2.2   Общение и приватность\nВетки, перевод, редактор фото, общие задачи и блокировка приложения.\n\n2.1   Оформление\nДва дизайна, папки, опросы и резервные копии.\n\n2.0   Онлайн-комнаты\nГолосовой плеер, скрытые чаты и комнаты.\n\n1.8   Голосовые\nВолна и перемотка по записи.")
+                    .setPositiveButton("Проверить GitHub") { _,_ -> checkRelease() }
+                    .setNegativeButton("Закрыть",null).show()
+                true
+            }
             menu.add("Избранное").setOnMenuItemClickListener {
                 showFavorites()
                 true
@@ -285,6 +445,7 @@ class ChatsActivity : AppCompatActivity() {
 
     // Закреплённые чаты идут отдельным блоком и не дублируются в общей ленте.
     private fun renderChats() {
+        FavoritesWidget.refresh(this)
         if (!::chatsList.isInitialized) return
         chatsList.removeAllViews()
         val query = searchInput.text.toString().trim()
@@ -332,13 +493,21 @@ class ChatsActivity : AppCompatActivity() {
     private fun addChatRows(items: List<ChatPreview>) {
         items.forEachIndexed { index, chat ->
             chatsList.addView(createChatRow(chat))
-            if (index != items.lastIndex) addChatDivider()
+            if (!modern && index != items.lastIndex) addChatDivider()
         }
     }
 
     // Контекстное меню строки чата: закрепление, избранное, уведомления и состояние прочтения.
     private fun showChatContextMenu(anchor: View, chat: ChatPreview) {
         PopupMenu(this, anchor).apply {
+            menu.add("Скрыть чат").setOnMenuItemClickListener {
+                verifyOwner {
+                    storeChat(chat)
+                    hiddenChats().edit().putBoolean(chat.id, true).apply()
+                    refreshChats()
+                }
+                true
+            }
             menu.add(if (chat.pinned) "Открепить" else "Закрепить").setOnMenuItemClickListener {
                 chat.pinned = !chat.pinned
                 storeChat(chat)
@@ -385,6 +554,14 @@ class ChatsActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(10))
+            if (modern) {
+                background = glass(23)
+                elevation = dp(1).toFloat()
+                setPadding(dp(14),dp(15),dp(14),dp(15))
+                layoutParams = LinearLayout.LayoutParams(-1,-2).apply {
+                    setMargins(dp(12),dp(4),dp(12),dp(5))
+                }
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { openChat(chat) }
@@ -537,4 +714,3 @@ class ChatsActivity : AppCompatActivity() {
         val owned: Boolean = false
     )
 }
-

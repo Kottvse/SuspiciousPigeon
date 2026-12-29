@@ -23,7 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.wall.WallActivity
 
-class RegisterActivity : AppCompatActivity() {
+class RegisterActivity : com.kottvse.suspiciouspigeon.PigeonActivity() {
     private lateinit var title: TextView
     private lateinit var accountStep: View
     private lateinit var verifyStep: View
@@ -197,4 +197,3 @@ class RegisterActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
-
