@@ -1,23 +1,27 @@
-﻿package com.kottvse.suspiciouspigeon.wall
+package com.kottvse.suspiciouspigeon.wall
 
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
+import com.kottvse.suspiciouspigeon.ui.postActions
+import com.kottvse.suspiciouspigeon.ui.addPostText
+import com.kottvse.suspiciouspigeon.ui.postMenuButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.kottvse.suspiciouspigeon.ui.applySystemAndImeInsets
 import com.kottvse.suspiciouspigeon.ui.FullscreenTextEditor
 import androidx.appcompat.app.AppCompatActivity
@@ -32,7 +36,6 @@ import com.kottvse.suspiciouspigeon.profille.bindAvatar
 import com.kottvse.suspiciouspigeon.profille.profilePrefs
 import com.kottvse.suspiciouspigeon.profille.initials
 import com.kottvse.suspiciouspigeon.settings.SettingsActivity
-import com.kottvse.suspiciouspigeon.ui.StyledActionSheet
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,7 +46,30 @@ class WallActivity : AppCompatActivity() {
     private var ownTag = "@voronov"
     private var ownPhoto: String? = null
     private lateinit var feed: LinearLayout
+    private val feedOpenedAt = System.currentTimeMillis()
+    private val timestamps = mutableListOf<Pair<TextView, WallPost>>()
+    private val refreshTimes = object : Runnable {
+        override fun run() {
+            var next = 60L
+            timestamps.forEach { (view, post) ->
+                val age = postAge(post)
+                val label = metadataLabel(post, age)
+                if (view.text != label) view.text = label
+                next = minOf(next, if (age < 60) 1L else 60 - age % 60)
+            }
+            feed.postDelayed(this, next * 1000)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        feed.post(refreshTimes)
+    }
+
     private lateinit var feedScroll: NestedScrollView
+    private val threadDraft by viewModels<WallThreadDraft>()
+    private lateinit var threadEditor: WallThreadEditor
+    private lateinit var threadContent: WallThreadContent
     private val posts = mutableListOf(
         WallPost("Городские новости", "@city_news", "Канал", "🌇", "Сегодня в городе пройдёт открытая встреча жителей. Начало в 18:30 на центральной площади. Приходите обсудить планы на лето!", 2, 14, 238, false, false, 18),
         WallPost("Александр Воронов", "@voronov", "Тред", "АВ", "Кто уже был на новой кофейне рядом с парком? Думаю заглянуть на выходных — поделитесь впечатлениями.", 8, 5, 96, true, false, 75),
@@ -70,13 +96,17 @@ class WallActivity : AppCompatActivity() {
         setupBottomNavigation()
         feed = findViewById(R.id.wallFeedContainer)
         feedScroll = findViewById(R.id.wallFeedScroll)
+        threadEditor = WallThreadEditor(this, threadDraft, ::showPublishedThread)
+        threadDraft.store.all().forEach { posts.add(newThreadPost(it)) }
+        threadContent = threadEditor.content
+        threadEditor.restore()
         // Кнопка профиля в шапке открывает редактируемый профиль текущего пользователя.
         findViewById<TextView>(R.id.wallUserAvatar).setOnClickListener {
             startActivity(Intent(this, ProfileActivity::class.java))
         }
 
         // Плавающая кнопка открывает создание публикации.
-        findViewById<Button>(R.id.wallFloatingAdd).setOnClickListener { showCreatePostOptions() }
+        findViewById<Button>(R.id.wallFloatingAdd).setOnClickListener { threadEditor.show() }
 
         // Логотип возвращает ленту к самому свежему посту.
         findViewById<TextView>(R.id.wallLogo).setOnClickListener {
@@ -92,6 +122,18 @@ class WallActivity : AppCompatActivity() {
                 .setPositiveButton("Понятно", null)
                 .show()
         }
+    }
+
+    override fun onStop() {
+        feed.removeCallbacks(refreshTimes)
+        threadEditor.onStop()
+        threadContent.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        threadEditor.onDestroy()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -135,8 +177,10 @@ class WallActivity : AppCompatActivity() {
 
     // Карточки строятся из тестовых данных и сортируются по времени публикации.
     private fun renderFeed() {
+        threadContent.stop()
+        timestamps.clear()
         feed.removeAllViews()
-        posts.sortedBy { it.ageSeconds }.forEach { post ->
+        posts.sortedBy(::postAge).forEach { post ->
             feed.addView(createPostCard(post))
         }
     }
@@ -144,9 +188,9 @@ class WallActivity : AppCompatActivity() {
     private fun createPostCard(post: WallPost): View {
         val card = MaterialCardView(this).apply {
             radius = dp(14).toFloat()
-            cardElevation = dp(1).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
             setCardBackgroundColor(getColor(R.color.block))
-            useCompatPadding = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -155,7 +199,7 @@ class WallActivity : AppCompatActivity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+            setPadding(dp(16), dp(12), dp(16), dp(4))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -194,13 +238,17 @@ class WallActivity : AppCompatActivity() {
         }
         val author = TextView(this).apply {
             text = post.author
-            textSize = 15f
+            textSize = 16f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(getColor(R.color.text_primary))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val metadata = TextView(this).apply {
-            text = "${post.tag} · ${post.kind} · ${relativeTime(post.ageSeconds)}${if (post.edited) " · ред." else ""}"
-            textSize = 12f
+            text = metadataLabel(post, postAge(post))
+            timestamps.add(this to post)
+            textSize = 13f
+            fontFeatureSettings = "tnum"
             setTextColor(getColor(R.color.text_secondary))
         }
         authorColumn.addView(author)
@@ -210,88 +258,54 @@ class WallActivity : AppCompatActivity() {
         avatar.setOnClickListener { openPostAuthor(post) }
         header.addView(authorColumn)
 
-        // Цветная метка дополнена словом, чтобы тип не зависел только от цвета.
-        val typeBadge = TextView(this).apply {
-            text = if (post.kind == "Канал") "● Канал" else "● Тред"
-            textSize = 11f
-            setTextColor(getColor(if (post.kind == "Канал") android.R.color.holo_red_light else R.color.navigation_active))
-        }
-        header.addView(typeBadge)
-
-        val menuButton = TextView(this).apply {
-            text = "⋮"
-            textSize = 26f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.text_primary))
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(44))
-            contentDescription = "Действия с публикацией"
-        }
-        menuButton.setOnClickListener { showPostMenu(menuButton, post) }
-        header.addView(menuButton)
+        header.addView(postMenuButton { showPostMenu(it, post) })
         content.addView(header)
 
-        val body = TextView(this).apply {
-            text = post.body
-            textSize = 15f
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, dp(12), 0, dp(8))
-            maxLines = if (post.expanded) Int.MAX_VALUE else 3
-            ellipsize = if (post.expanded) null else android.text.TextUtils.TruncateAt.END
-            setOnClickListener {
-                if (!post.expanded && lineCount >= 3) {
-                    post.expanded = true
-                    renderFeed()
-                }
-            }
-        }
-        content.addView(body)
+        addPostBody(content, post)
 
-        if (post.body.length > 130) {
-            val more = TextView(this).apply {
-                text = if (post.expanded) "Свернуть" else "Ещё"
-                textSize = 14f
-                setTextColor(getColor(R.color.navigation_active))
-                setOnClickListener {
-                    post.expanded = !post.expanded
-                    renderFeed()
-                }
-            }
-            content.addView(more)
-        }
-
-        // Долгое нажатие по посту открывает то же меню, что и кнопка с тремя точками.
+        val footer = createPostFooter(post)
+        content.addView(footer)
+        addPostComments(content, post)
         card.setOnLongClickListener {
             showPostMenu(card, post)
             true
         }
+        card.addView(content)
+        return card
+    }
 
-        val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, 0)
-        }
-        val like = actionCounter(
-            icon = if (post.liked) R.drawable.ic_action_like_filled else R.drawable.ic_action_like_outline,
-            count = post.likes,
-            onClick = {
-                post.liked = !post.liked
-                post.likes += if (post.liked) 1 else -1
-                renderFeed()
+    private fun addPostBody(content: LinearLayout, post: WallPost) {
+        post.thread?.let { thread ->
+            threadContent.addTo(content, thread) { index, block ->
+                if (post.deleting) return@addTo
+                val current = post.thread ?: return@addTo
+                val updated = current.copy(blocks = current.blocks.toMutableList().apply { set(index, block) })
+                post.thread = updated
+                threadDraft.store.saveInteraction(updated)
             }
-        )
-        val comments = TextView(this).apply {
-            text = "◯ ${post.comments}"
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, 0, dp(16), 0)
-            setOnClickListener { post.commentsExpanded = !post.commentsExpanded; renderFeed() }
+            return
         }
-        val share = actionCounter(R.drawable.ic_action_share, label = "Поделиться") { sharePost(post) }
-        val views = actionCounter(R.drawable.ic_action_views, count = post.views, alignEnd = true)
-        footer.addView(like)
-        footer.addView(comments)
-        footer.addView(share)
-        footer.addView(views)
-        content.addView(footer)
+        content.addPostText(post.body, post.expanded, collapsedLines = 5) { expanded ->
+            post.expanded = expanded
+            renderFeed()
+        }
+    }
+
+    private fun createPostFooter(post: WallPost) = postActions(
+        post.likes, post.liked, post.comments, post.commentsExpanded, post.views,
+        onLike = {
+            post.liked = !post.liked
+            post.likes += if (post.liked) 1 else -1
+            renderFeed()
+        },
+        onComments = {
+            post.commentsExpanded = !post.commentsExpanded
+            renderFeed()
+        },
+        onShare = { sharePost(post) }
+    )
+
+    private fun addPostComments(content: LinearLayout, post: WallPost) {
         // Ветка комментариев находится прямо под метриками поста, как в ленте соцсети.
         if (post.commentsExpanded) {
             content.addView(
@@ -308,8 +322,6 @@ class WallActivity : AppCompatActivity() {
                 )
             )
         }
-        card.addView(content)
-        return card
     }
 
     // Меню содержит действия для всех пользователей и дополнительные действия владельца.
@@ -356,8 +368,7 @@ class WallActivity : AppCompatActivity() {
                     true
                 }
                 menu.add("Удалить пост").setOnMenuItemClickListener {
-                    posts.remove(post)
-                    renderFeed()
+                    removePost(post)
                     true
                 }
             }
@@ -396,6 +407,11 @@ class WallActivity : AppCompatActivity() {
     }
 
     private fun editPost(post: WallPost) {
+        if (post.deleting) return
+        post.thread?.let {
+            threadEditor.show(it)
+            return
+        }
         val input = EditText(this).apply {
             setText(post.body)
             minLines = 4
@@ -412,73 +428,54 @@ class WallActivity : AppCompatActivity() {
             .show()
     }
 
-    // Кнопки «+» открывают фирменную панель выбора типа публикации.
-    private fun showCreatePostOptions() {
-        StyledActionSheet.show(
-            activity = this,
-            title = "Добавить публикацию",
-            actions = listOf(
-                StyledActionSheet.Action(
-                    title = "Создать тред",
-                    subtitle = "Опубликовать сообщение от своего имени",
-                    icon = R.drawable.ic_nav_wall,
-                    onClick = { showCreatePostDialog() }
-                )
-            )
-        )
+    private fun newThreadPost(thread: WallThread) = WallPost(
+        ownName, ownTag, "Тред", initials(ownName), thread.plainText(),
+        0, 0, 1, true, false, 0, edited = thread.edited, thread = thread
+    )
+
+    private fun showPublishedThread(thread: WallThread) {
+        val post = posts.firstOrNull { it.thread?.id == thread.id }
+        if (post == null) {
+            posts.add(0, newThreadPost(thread))
+        } else {
+            post.thread = thread
+            post.body = thread.plainText()
+            post.edited = thread.edited
+        }
+        renderFeed()
+        feed.removeCallbacks(refreshTimes)
+        refreshTimes.run()
+        if (!thread.edited) feedScroll.smoothScrollTo(0, 0)
     }
 
-    private fun showCreatePostDialog() {
-        val input = EditText(this).apply {
-            hint = "Текст публикации"
-            minLines = 4
-            gravity = Gravity.TOP
+    private fun removePost(post: WallPost) {
+        val thread = post.thread
+        if (thread == null) {
+            posts.remove(post)
+            renderFeed()
+            return
         }
-        AlertDialog.Builder(this)
-            .setTitle("Новый тред")
-            .setView(FullscreenTextEditor.wrapWithExpandButton(this, input, "Новая публикация"))
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Опубликовать") { _, _ ->
-                val body = input.text.toString().trim()
-                if (body.isNotEmpty()) {
-                    posts.add(0, WallPost(ownName, ownTag, "Тред", initials(ownName), body, 0, 0, 1, true, false, 0))
-                    renderFeed()
-                    feedScroll.smoothScrollTo(0, 0)
-                } else {
-                    toast("Введите текст публикации")
-                }
+        if (post.deleting) return
+        post.deleting = true
+        lifecycleScope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                runCatching { threadDraft.store.remove(thread) }.getOrDefault(false)
             }
-            .show()
+            post.deleting = false
+            if (removed) {
+                posts.remove(post)
+                renderFeed()
+            } else toast("Не удалось удалить тред")
+        }
     }
 
-    // Собирает одинаковые пары «иконка + число» для действий внизу поста.
-    private fun actionCounter(
-        icon: Int,
-        count: Int? = null,
-        label: String? = null,
-        alignEnd: Boolean = false,
-        onClick: (() -> Unit)? = null
-    ) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        val image = ImageView(this@WallActivity).apply {
-            setImageResource(icon)
-            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
-            contentDescription = label ?: "Действие"
-        }
-        addView(image)
-        if (count != null || label != null) {
-            addView(TextView(this@WallActivity).apply {
-                text = label ?: count.toString()
-                textSize = 12f
-                setTextColor(getColor(R.color.text_secondary))
-                setPadding(dp(4), 0, 0, 0)
-            })
-        }
-        setPadding(0, 0, dp(16), 0)
-        if (alignEnd) layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { gravity = Gravity.END }
-        onClick?.let { setOnClickListener { it() } }
+    private fun postAge(post: WallPost): Long {
+        val published = post.thread?.publishedAt ?: (feedOpenedAt - post.ageSeconds * 1000)
+        return ((System.currentTimeMillis() - published) / 1000).coerceAtLeast(0)
     }
+
+    private fun metadataLabel(post: WallPost, age: Long): String =
+        "${post.tag} · ${post.kind} · ${relativeTime(age)}${if (post.edited) " · ред." else ""}"
 
     private fun sharePost(post: WallPost) {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -490,9 +487,10 @@ class WallActivity : AppCompatActivity() {
 
     // Отображаем секунды, минуты, часы, затем календарные дату и время.
     private fun relativeTime(ageSeconds: Long): String = when {
-        ageSeconds < 60 -> "${ageSeconds}СЃ"
-        ageSeconds < 3600 -> "${ageSeconds / 60}м"
-        ageSeconds < 86_400 -> "${ageSeconds / 3600}С‡"
+        ageSeconds < 5 -> "сейчас"
+        ageSeconds < 60 -> "$ageSeconds с"
+        ageSeconds < 3600 -> "${ageSeconds / 60} мин"
+        ageSeconds < 86_400 -> "${ageSeconds / 3600} ч"
         else -> SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
             .format(Date(System.currentTimeMillis() - ageSeconds * 1000))
     }
@@ -520,15 +518,8 @@ class WallActivity : AppCompatActivity() {
         var edited: Boolean = false,
         var commentsExpanded: Boolean = false,
         var showAllComments: Boolean = false,
-        val commentItems: MutableList<PostComment> = mutableListOf()
+        val commentItems: MutableList<PostComment> = mutableListOf(),
+        var thread: WallThread? = null,
+        var deleting: Boolean = false
     )
 }
-
-
-
-
-
-
-
-
-

@@ -77,9 +77,17 @@ class ChatsActivity : AppCompatActivity() {
         setupChatFilters()
 
         // Поиск обновляет список сразу при вводе названия или текста сообщения.
+        val clearSearch = findViewById<ImageButton>(R.id.clearChatSearch)
+        clearSearch.setOnClickListener {
+            searchInput.text.clear()
+            searchInput.requestFocus()
+        }
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderChats()
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                clearSearch.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                renderChats()
+            }
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
@@ -299,7 +307,8 @@ class ChatsActivity : AppCompatActivity() {
         }
         if (filtered.isEmpty()) {
             chatsList.addView(TextView(this).apply {
-                text = "Ничего не найдено"
+                text = if (query.isBlank()) "Здесь пока нет чатов" else "Ничего не найдено"
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 gravity = Gravity.CENTER
                 setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, dp(36), 0, dp(36))
@@ -311,10 +320,9 @@ class ChatsActivity : AppCompatActivity() {
         if (pinned.isNotEmpty()) {
             addSectionLabel("Закреплённые")
             addChatRows(pinned)
-            addSectionLabel(if (query.isBlank()) "Все чаты" else "Результаты")
-            addChatRows(unpinned)
-        } else {
-            addSectionLabel(if (query.isBlank()) "Все чаты" else "Результаты")
+        }
+        if (unpinned.isNotEmpty()) {
+            if (pinned.isNotEmpty()) addSectionLabel("Остальные чаты")
             addChatRows(unpinned)
         }
     }
@@ -384,7 +392,10 @@ class ChatsActivity : AppCompatActivity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            val ripple = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            setBackgroundResource(ripple.resourceId)
             isClickable = true
             isFocusable = true
             setOnClickListener { openChat(chat) }
@@ -427,7 +438,7 @@ class ChatsActivity : AppCompatActivity() {
 
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(8), 0)
+            setPadding(dp(12), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titleLine = LinearLayout(this).apply {
@@ -448,60 +459,58 @@ class ChatsActivity : AppCompatActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val timeColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(
-                dp(56),
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(6) }
-        }
-        timeColumn.addView(TextView(this).apply {
+        titleLine.addView(title)
+        titleLine.addView(TextView(this).apply {
             text = chat.time
             textSize = 12f
-            gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            isSingleLine = true
+            fontFeatureSettings = "tnum"
+            setSingleLine()
+            maxWidth = dp(108)
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(getColor(R.color.text_secondary))
+            setPaddingRelative(dp(8), 0, 0, 0)
         })
-        timeColumn.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.ic_chat_pinned)
-            visibility = if (chat.pinned) View.VISIBLE else View.GONE
-            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
-                gravity = Gravity.END
-                topMargin = dp(2)
-            }
-            contentDescription = if (chat.pinned) "Закреплённый чат" else null
-        })
-        titleLine.addView(title)
-        titleLine.addView(timeColumn)
         details.addView(titleLine)
 
-        val messageLine = TextView(this).apply {
-            text = "${if (chat.type == "Канал") "" else chat.lastMessage.substringBefore(":").let { if (chat.lastMessage.contains(":")) "$it: " else "" }}${chat.lastMessage.substringAfter(": ")}"
+        val preview = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(24)
+            setPadding(0, dp(2), 0, 0)
+        }
+        preview.addView(TextView(this).apply {
+            text = chat.lastMessage
             textSize = 14f
             setTextColor(getColor(R.color.text_secondary))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (chat.pinned) {
+            preview.addView(android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_chat_pinned)
+                imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.text_secondary))
+                contentDescription = "Закреплённый чат"
+            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) })
         }
-        details.addView(messageLine)
-        row.addView(details)
-
         if (chat.unread > 0) {
-            val unread = TextView(this).apply {
-                text = chat.unread.toString()
+            preview.addView(TextView(this).apply {
+                text = if (chat.unread > 99) "99+" else chat.unread.toString()
+                contentDescription = "Непрочитанных сообщений — ${chat.unread}"
                 gravity = Gravity.CENTER
                 textSize = 12f
+                minimumWidth = dp(22)
+                minimumHeight = dp(22)
+                setPadding(dp(6), 0, dp(6), 0)
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(getColor(R.color.on_accent))
                 setBackgroundResource(R.drawable.bg_chat_unread)
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) }
-            }
-            row.addView(unread)
+                if (chat.muted) {
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.block))
+                    setTextColor(getColor(R.color.text_secondary))
+                }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         }
+        details.addView(preview)
+        row.addView(details)
         return row
     }
 
@@ -509,8 +518,8 @@ class ChatsActivity : AppCompatActivity() {
     private fun addChatDivider() {
         chatsList.addView(View(this).apply {
             setBackgroundColor(getColor(R.color.outline))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                marginStart = dp(80)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                marginStart = dp(76)
             }
         })
     }

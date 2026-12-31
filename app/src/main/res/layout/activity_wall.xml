@@ -16,7 +16,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="12dp"
-        android:background="@color/block"
+        android:background="@color/background"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -35,7 +35,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="10dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12sp"
+            app:autoSizeMaxTextSize="18sp"
+            app:autoSizeStepGranularity="1sp"
             android:text="Suspicious Pigeon"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
@@ -54,7 +61,20 @@
             app:iconTint="@color/text_primary"
             app:iconSize="22dp"
             app:iconGravity="textStart"
-            app:backgroundTint="@color/surface_secondary" />
+            app:backgroundTint="@android:color/transparent" />
+        <Button
+            android:id="@+id/wallFloatingAdd"
+            style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:minWidth="0dp"
+            android:text=""
+            android:contentDescription="Новый тред"
+            app:icon="@drawable/ic_action_add"
+            app:iconTint="@color/on_accent"
+            app:iconSize="24dp"
+            app:iconGravity="textStart"
+            app:backgroundTint="@color/navigation_active" />
     </LinearLayout>
     <androidx.core.widget.NestedScrollView
         android:id="@+id/wallFeedScroll"
@@ -72,22 +92,6 @@
             android:orientation="vertical"
             android:padding="10dp" />
     </androidx.core.widget.NestedScrollView>
-    <Button
-        android:id="@+id/wallFloatingAdd"
-        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_margin="16dp"
-        android:minWidth="0dp"
-        android:text=""
-        android:elevation="0dp"
-        android:contentDescription="Добавить пост"
-        app:icon="@drawable/ic_action_add"
-        app:iconTint="@color/on_accent"
-        app:iconSize="26dp"
-        app:iconGravity="textStart"
-        app:layout_constraintBottom_toTopOf="@id/bottomNavigation"
-        app:layout_constraintEnd_toEndOf="parent" />
     <include
         android:id="@+id/bottomNavigation"
         layout="@layout/bottom_navigation"

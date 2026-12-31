@@ -13,6 +13,8 @@
     <color name="text_hint">#FF777777</color>
     <color name="text_input">#FFEEEEEE</color>
     <color name="navigation_active">#FFFF6600</color>
+    <color name="post_action_active">#FFA33C00</color>
+    <color name="message_outgoing">#FFFFE7D5</color>
     <color name="navigation_inactive">#FF777777</color>
     <color name="success">#FF65782C</color>
     <color name="error">#FFB63F25</color>

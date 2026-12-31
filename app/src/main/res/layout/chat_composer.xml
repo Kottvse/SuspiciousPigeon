@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- Контекст ответа располагается над строкой ввода в виде компактной цитаты. -->
+    <LinearLayout
+        android:id="@+id/messageComposer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp"
+        android:background="@color/block"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <!-- Медиапанель собрана по образцу Telegram: категории, поиск, сетка и нижний переключатель. -->
+        <LinearLayout
+            android:id="@+id/emojiStickerPanel"
+            android:layout_width="match_parent"
+            android:layout_height="360dp"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="@color/block">
+            <!-- Горизонтальные категории остаются над сеткой и не прокручиваются вместе с ней. -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:scrollbars="none"
+                android:fillViewport="true">
+                <LinearLayout
+                    android:id="@+id/pickerCategories"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp" />
+            </HorizontalScrollView>
+            <EditText
+                android:id="@+id/pickerSearchInput"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/bg_picker_search"
+                android:hint="Поиск"
+                android:inputType="text"
+                android:paddingHorizontal="14dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_hint"
+                android:textSize="14sp" />
+            <View
+                android:id="@+id/pickerDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="12dp"
+                android:background="@color/text_hint"
+                android:visibility="gone" />
+            <FrameLayout
+                android:id="@+id/pickerContent"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+            <!-- Нижний переключатель закреплён отдельно от прокручиваемой сетки. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp">
+                <TextView
+                    android:id="@+id/pickerEmojiTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:minWidth="90dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Эмодзи"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:clickable="true"
+                    android:focusable="true" />
+                <TextView
+                    android:id="@+id/pickerStickersTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:gravity="center"
+                    android:minWidth="90dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Стикеры"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:clickable="true"
+                    android:focusable="true" />
+                <TextView
+                    android:id="@+id/pickerCloseButton"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:gravity="center"
+                    android:text="×"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="28sp"
+                    android:contentDescription="Закрыть панель"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/replyPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:background="@color/surface_secondary">
+            <View
+                android:layout_width="3dp"
+                android:layout_height="match_parent"
+                android:background="@color/navigation_active" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="8dp">
+                <TextView
+                    android:id="@+id/replyPreviewSender"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/navigation_active"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+                <TextView
+                    android:id="@+id/replyPreviewText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
+            <Button
+                android:id="@+id/replyPreviewCancel"
+                style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:text="×"
+                android:textSize="20sp"
+                android:textColor="@color/text_secondary"
+                android:backgroundTint="@color/surface_secondary"
+                android:contentDescription="Отменить ответ" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/unblockChat"
+            style="@style/Widget.SuspiciousPigeon.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/pref_unblock"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <!-- Основная строка остаётся горизонтальной при вертикальном контейнере. -->
+            <LinearLayout
+                android:id="@+id/messageComposerRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+                <LinearLayout
+                    android:id="@+id/messageField"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="bottom"
+                    android:background="@drawable/bg_chat_search">
+                    <Button
+                        android:id="@+id/messageSticker"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:minWidth="0dp"
+                        android:text=""
+                        android:contentDescription="Эмодзи и стикеры"
+                        app:icon="@drawable/ic_action_smile"
+                        app:iconTint="@color/text_primary"
+                        app:iconSize="22dp"
+                        app:iconGravity="textStart"
+                        app:backgroundTint="@android:color/transparent" />
+                    <EditText
+                        android:id="@+id/messageInput"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Сообщение"
+                        android:inputType="textCapSentences|textMultiLine"
+                        android:maxLines="6"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="0dp"
+                        android:paddingVertical="10dp"
+                        android:textSize="16sp"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_hint"
+                        android:background="@null" />
+                    <Button
+                        android:id="@+id/messageExpand"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:minWidth="0dp"
+                        android:text=""
+                        android:visibility="gone"
+                        android:contentDescription="Развернуть поле ввода"
+                        app:icon="@drawable/ic_action_expand"
+                        app:iconTint="@color/text_primary"
+                        app:iconSize="20dp"
+                        app:iconGravity="textStart"
+                        app:backgroundTint="@android:color/transparent" />
+                    <Button
+                        android:id="@+id/messageAttach"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:minWidth="0dp"
+                        android:text=""
+                        android:contentDescription="Вложения, статьи и опросы"
+                        app:icon="@drawable/ic_action_attach"
+                        app:iconTint="@color/text_primary"
+                        app:iconSize="22dp"
+                        app:iconGravity="textStart"
+                        app:backgroundTint="@android:color/transparent" />
+                </LinearLayout>
+                <Button
+                    android:id="@+id/messageCameraSwitch"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:visibility="gone"
+                    android:contentDescription="@string/recording_switch_to_rear"
+                    app:icon="@drawable/ic_recording_switch_camera"
+                    app:iconTint="@color/text_primary"
+                    app:iconSize="22dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/surface_secondary" />
+
+                <Button
+                    android:id="@+id/messageVoice"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:minWidth="0dp"
+                    android:text=""
+                    android:contentDescription="Голосовое сообщение"
+                    app:icon="@drawable/ic_action_mic"
+                    app:iconTint="@color/on_accent"
+                    app:iconSize="22dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/navigation_active" />
+                <Button
+                    android:id="@+id/messageSend"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:minWidth="0dp"
+                    android:text=""
+                    android:visibility="gone"
+                    android:contentDescription="Отправить сообщение"
+                    app:icon="@drawable/ic_action_send"
+                    app:iconTint="@color/on_accent"
+                    app:iconSize="22dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/navigation_active" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/voiceRecordingBar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@color/block"
+                android:clickable="true"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/voiceRecordingCancel"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:contentDescription="@string/recording_cancel"
+                    app:icon="@drawable/ic_recording_cancel"
+                    app:iconTint="@color/text_primary"
+                    app:iconSize="22dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/surface_secondary" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:background="@drawable/bg_voice_waveform">
+
+                    <Button
+                        android:id="@+id/voiceRecordingStop"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:contentDescription="@string/recording_stop_preview"
+                        app:icon="@drawable/ic_action_stop"
+                        app:iconGravity="textStart"
+                        app:iconSize="18dp"
+                        app:iconTint="@color/error"
+                        app:backgroundTint="@color/surface_secondary" />
+
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="32dp"
+                        android:layout_weight="1"
+                        android:layout_marginHorizontal="4dp">
+
+                        <com.kottvse.suspiciouspigeon.chats.RecordingWaveformView
+                            android:id="@+id/voiceRecordingWave"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no" />
+
+                        <TextView
+                            android:id="@+id/voiceRecordingHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/voiceRecordingTimer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="43dp"
+                        android:paddingEnd="8dp"
+                        android:gravity="end"
+                        android:textColor="@color/text_primary"
+                        android:fontFamily="monospace"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/voiceRecordingSend"
+                    style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:contentDescription="@string/recording_send"
+                    app:icon="@drawable/ic_action_send"
+                    app:iconTint="@color/on_accent"
+                    app:iconSize="22dp"
+                    app:iconGravity="textStart"
+                    app:backgroundTint="@color/navigation_active" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+    <!-- Круглый предпросмотр тестовой записи. -->
+    <FrameLayout
+        android:id="@+id/videoNoteRecordingOverlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:clickable="true"
+        android:background="#CC07111B"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <FrameLayout
+            android:id="@+id/videoNotePreviewFrame"
+            android:layout_width="248dp"
+            android:layout_height="248dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_recording_preview"
+            android:clipToOutline="true">
+
+            <androidx.camera.view.PreviewView
+                android:id="@+id/videoNotePreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="64dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:id="@+id/videoNoteRecordingTimer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/white"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/videoNoteRecordingHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:textColor="@color/white"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/videoNoteCancel"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:contentDescription="@string/recording_cancel"
+                        app:icon="@drawable/ic_recording_cancel"
+                        app:iconTint="@color/text_primary"
+                        app:iconSize="22dp"
+                        app:iconGravity="textStart"
+                        app:backgroundTint="@color/surface_secondary" />
+                    <Button
+                        android:id="@+id/videoNoteSend"
+                        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:contentDescription="@string/recording_send"
+                        app:icon="@drawable/ic_action_send"
+                        app:iconTint="@color/on_accent"
+                        app:iconSize="22dp"
+                        app:iconGravity="textStart"
+                        app:backgroundTint="@color/navigation_active" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <Button
+        android:id="@+id/recordingLock"
+        style="@style/Widget.SuspiciousPigeon.CircleIconButton"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="80dp"
+        android:contentDescription="@string/recording_lock"
+        android:elevation="6dp"
+        android:visibility="gone"
+        app:icon="@drawable/ic_recording_lock_open"
+        app:iconTint="@color/text_primary"
+        app:iconSize="24dp"
+        app:iconGravity="textStart"
+        app:backgroundTint="@color/surface_secondary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+</merge>
